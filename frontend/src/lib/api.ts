@@ -1,0 +1,59 @@
+export interface ApiErrorPayload {
+  error?: {
+    code?: string;
+    message?: string;
+    correlation_id?: string;
+    retryable?: boolean;
+    severityTier?: number;
+    helpResources?: string[];
+  };
+}
+
+export class ApiClientError extends Error {
+  status: number;
+  code: string;
+  retryable: boolean;
+  severityTier?: number;
+  helpResources?: string[];
+
+  constructor(status: number, payload: ApiErrorPayload['error']) {
+    super(payload?.message || 'Request failed. Please try again.');
+    this.status = status;
+    this.code = payload?.code || 'INTERNAL_ERROR';
+    this.retryable = Boolean(payload?.retryable);
+    this.severityTier = payload?.severityTier;
+    this.helpResources = payload?.helpResources;
+  }
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('k12_token') : null;
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+
+  const headers = new Headers(init.headers || {});
+  if (!isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(path, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  const data = (await res.json().catch(() => ({}))) as ApiErrorPayload & T;
+  if (!res.ok) {
+    if (!data?.error?.message && res.status >= 500) {
+      throw new ApiClientError(res.status, {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Backend API is unreachable. Ensure the Express server is running on port 5000 and MongoDB is connected.',
+        retryable: true,
+      });
+    }
+    throw new ApiClientError(res.status, data.error);
+  }
+  return data;
+}

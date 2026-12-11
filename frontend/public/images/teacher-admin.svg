@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <rect width="640" height="420" rx="24" fill="#F8FAFC"/>
+  <rect x="40" y="36" width="560" height="348" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="64" y="62" width="248" height="296" rx="16" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="86" y="84" width="130" height="12" rx="6" fill="#0F1E36"/>
+  <rect x="86" y="114" width="200" height="24" rx="8" fill="#D1FAE5"/>
+  <rect x="86" y="152" width="160" height="24" rx="8" fill="#E0E7FF"/>
+  <rect x="86" y="190" width="185" height="24" rx="8" fill="#FEF3C7"/>
+  <rect x="86" y="238" width="204" height="96" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <!-- Shield & Governance Card -->
+  <rect x="336" y="62" width="240" height="296" rx="16" fill="#0F1E36"/>
+  <path d="M456 98l48 18v40c0 34-21 62-48 74-27-12-48-40-48-74v-40l48-18z" fill="#10B981"/>
+  <path d="M438 162l12 12 24-26" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="372" y="256" width="168" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="392" y="280" width="128" height="10" rx="5" fill="#94A3B8"/>
+  <rect x="372" y="308" width="168" height="28" rx="10" fill="#3B5BDB"/>
+</svg>

@@ -1,0 +1,251 @@
+import bcrypt from 'bcryptjs';
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAuth, signAuthToken } from '../../middleware/auth.js';
+import { AppError } from '../../middleware/errorHandler.js';
+import { validateBody } from '../../middleware/validate.js';
+import {
+  Classroom,
+  ClassMembership,
+  School,
+  User,
+} from '../../models/index.js';
+import { ensureSeedIfEmpty } from '../../seed/seedData.js';
+import { recordAuditEvent } from '../../services/auditService.js';
+import { hashInviteCode } from '../../utils/crypto.js';
+
+export const authRouter = Router();
+
+const LoginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(4),
+});
+
+authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
+  try {
+    await ensureSeedIfEmpty();
+    const { email, password } = req.body as z.infer<typeof LoginSchema>;
+    const user = await User.findOne({ email: email.toLowerCase() });
+
+    if (!user || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+      await recordAuditEvent({
+        schoolId: user?.schoolId?.toString() || null,
+        actorId: user?._id?.toString() || null,
+        action: 'auth.login_failed',
+        resourceType: 'auth',
+        metadata: { reason: 'invalid_credentials' },
+      });
+      throw new AppError(401, 'UNAUTHORIZED', 'Invalid email or password.');
+    }
+
+    if (user.status === 'suspended') {
+      throw new AppError(403, 'FORBIDDEN', 'This account is suspended. Please contact your school admin.');
+    }
+
+    const token = signAuthToken(user._id.toString(), user.role);
+    res.cookie('k12_token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    await recordAuditEvent({
+      schoolId: user.schoolId?.toString() || null,
+      actorId: user._id.toString(),
+      action: 'auth.login_success',
+      resourceType: 'auth',
+      metadata: { role: user.role },
+    });
+
+    const school = user.schoolId ? await School.findById(user.schoolId) : null;
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        displayName: user.displayName,
+        gradeBand: user.gradeBand,
+        locale: user.locale,
+        language: user.language,
+        learningGoal: user.learningGoal,
+        onboardingCompleted: user.onboardingCompleted,
+        consentStatus: user.consentStatus,
+        schoolId: user.schoolId,
+        schoolName: school?.name || null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const RegisterSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  displayName: z.string().min(2).max(80),
+  role: z.enum(['student', 'teacher']).default('student'),
+  inviteCode: z.string().optional(),
+});
+
+authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next) => {
+  try {
+    const body = req.body as z.infer<typeof RegisterSchema>;
+    const existing = await User.findOne({ email: body.email.toLowerCase() });
+    if (existing) {
+      throw new AppError(409, 'CONFLICT', 'An account with this email already exists.');
+    }
+
+    let schoolId = null;
+    let gradeBand: 'upper_primary' | 'lower_secondary' | 'upper_secondary' | undefined = 'lower_secondary';
+    let classroomId = null;
+
+    if (body.inviteCode && body.inviteCode.trim()) {
+      const codeHash = hashInviteCode(body.inviteCode);
+      const classroom = await Classroom.findOne({
+        inviteCodeHash: codeHash,
+        archivedAt: null,
+      });
+      if (!classroom || classroom.inviteExpiresAt < new Date()) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'This class invite code is invalid or expired.');
+      }
+      schoolId = classroom.schoolId;
+      gradeBand = classroom.gradeBand;
+      classroomId = classroom._id;
+    } else {
+      const defaultSchool = await School.findOne({ status: { $ne: 'suspended' } });
+      schoolId = defaultSchool?._id || null;
+    }
+
+    const passwordHash = await bcrypt.hash(body.password, 10);
+    const user = await User.create({
+      schoolId,
+      email: body.email.toLowerCase(),
+      passwordHash,
+      role: body.role,
+      displayName: body.displayName,
+      gradeBand,
+      onboardingCompleted: body.role === 'teacher',
+      consentStatus: body.role === 'teacher' ? 'granted' : 'pending',
+    });
+
+    if (classroomId && body.role === 'student') {
+      await ClassMembership.create({
+        classroomId,
+        studentId: user._id,
+        status: 'active',
+      });
+    }
+
+    const token = signAuthToken(user._id.toString(), user.role);
+    res.cookie('k12_token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    await recordAuditEvent({
+      schoolId: schoolId?.toString() || null,
+      actorId: user._id.toString(),
+      action: 'auth.registered',
+      resourceType: 'user',
+      resourceId: user._id.toString(),
+      metadata: { role: user.role, joinedViaCode: Boolean(classroomId) },
+    });
+
+    res.status(201).json({
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        displayName: user.displayName,
+        gradeBand: user.gradeBand,
+        onboardingCompleted: user.onboardingCompleted,
+        consentStatus: user.consentStatus,
+        schoolId: user.schoolId,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const JoinCodeSchema = z.object({
+  inviteCode: z.string().min(4).max(20),
+});
+
+authRouter.post('/join-code', requireAuth, validateBody(JoinCodeSchema), async (req, res, next) => {
+  try {
+    const { inviteCode } = req.body as z.infer<typeof JoinCodeSchema>;
+    const classroom = await Classroom.findOne({
+      inviteCodeHash: hashInviteCode(inviteCode),
+      archivedAt: null,
+    });
+    if (!classroom || classroom.inviteExpiresAt < new Date()) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'This class invite code is invalid or expired.');
+    }
+
+    await ClassMembership.findOneAndUpdate(
+      { classroomId: classroom._id, studentId: req.auth!.userId },
+      { status: 'active', joinedAt: new Date() },
+      { upsert: true, new: true }
+    );
+
+    await User.findByIdAndUpdate(req.auth!.userId, {
+      schoolId: classroom.schoolId,
+      gradeBand: classroom.gradeBand,
+    });
+
+    res.json({
+      joined: true,
+      classroom: {
+        id: classroom._id,
+        name: classroom.name,
+        gradeBand: classroom.gradeBand,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/logout', (_req, res) => {
+  res.clearCookie('k12_token');
+  res.json({ ok: true });
+});
+
+authRouter.get('/me', requireAuth, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.auth!.userId).select('-passwordHash');
+    if (!user) {
+      throw new AppError(404, 'NOT_FOUND', 'User not found.');
+    }
+    const school = user.schoolId ? await School.findById(user.schoolId) : null;
+    const memberships = await ClassMembership.find({
+      studentId: user._id,
+      status: 'active',
+    }).populate('classroomId', 'name gradeBand');
+
+    res.json({
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        displayName: user.displayName,
+        gradeBand: user.gradeBand,
+        locale: user.locale,
+        language: user.language,
+        learningGoal: user.learningGoal,
+        onboardingCompleted: user.onboardingCompleted,
+        consentStatus: user.consentStatus,
+        schoolId: user.schoolId,
+        schoolName: school?.name || null,
+      },
+      school,
+      classes: memberships.map((m) => m.classroomId),
+    });
+  } catch (err) {
+    next(err);
+  }
+});

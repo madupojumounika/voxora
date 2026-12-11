@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF2FF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B5BDB"/>
+      <stop offset="100%" stop-color="#0F1E36"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" rx="28" fill="url(#bgGrad)"/>
+  <circle cx="660" cy="95" r="78" fill="#E0E7FF" opacity="0.7"/>
+  <circle cx="115" cy="410" r="95" fill="#D1FAE5" opacity="0.55"/>
+  <!-- Studio Window & Bookshelf -->
+  <rect x="64" y="56" width="220" height="170" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="82" y="74" width="84" height="134" rx="8" fill="#E0E7FF" opacity="0.5"/>
+  <rect x="178" y="74" width="88" height="134" rx="8" fill="#DBEAFE" opacity="0.45"/>
+  <!-- Floating Audio Waveform Card -->
+  <rect x="430" y="54" width="295" height="92" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <circle cx="468" cy="100" r="20" fill="#3B5BDB"/>
+  <rect x="464" y="88" width="8" height="18" rx="4" fill="#FFFFFF"/>
+  <path d="M458 100c0 6 4.5 10 10 10s10-4 10-10" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+  <g fill="#3B5BDB">
+    <rect x="506" y="92" width="6" height="16" rx="3"/>
+    <rect x="518" y="82" width="6" height="36" rx="3"/>
+    <rect x="530" y="74" width="6" height="52" rx="3"/>
+    <rect x="542" y="86" width="6" height="28" rx="3"/>
+    <rect x="554" y="78" width="6" height="44" rx="3"/>
+    <rect x="566" y="90" width="6" height="20" rx="3"/>
+    <rect x="578" y="80" width="6" height="40" rx="3"/>
+    <rect x="590" y="88" width="6" height="24" rx="3"/>
+    <rect x="602" y="94" width="6" height="12" rx="3"/>
+  </g>
+  <rect x="628" y="86" width="76" height="28" rx="14" fill="#D1FAE5"/>
+  <circle cx="644" cy="100" r="5" fill="#10B981"/>
+  <rect x="655" y="96" width="36" height="8" rx="4" fill="#065F46"/>
+  <!-- Lectern & Speaker -->
+  <circle cx="315" cy="195" r="34" fill="#0F1E36"/>
+  <circle cx="315" cy="197" r="24" fill="#FCD5B5"/>
+  <path d="M291 190c6-18 42-22 48 0-8-8-40-8-48 0z" fill="#0F1E36"/>
+  <path d="M270 250c0-18 20-26 45-26s45 8 45 26v48H270v-48z" fill="#3B5BDB"/>
+  <path d="M250 300h130l-14 148H264L250 300z" fill="#B45309"/>
+  <rect x="240" y="290" width="150" height="16" rx="6" fill="#92400E"/>
+  <rect x="285" y="340" width="60" height="40" rx="8" fill="#FEF3C7" opacity="0.25"/>
+  <!-- Structured Argument Floating Cards -->
+  <rect x="448" y="182" width="280" height="242" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="470" y="204" width="110" height="12" rx="6" fill="#0F1E36"/>
+  <rect x="470" y="232" width="236" height="48" rx="12" fill="#EEF2FF"/>
+  <rect x="484" y="244" width="64" height="8" rx="4" fill="#3B5BDB"/>
+  <rect x="484" y="260" width="180" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="470" y="292" width="236" height="48" rx="12" fill="#ECFDF5"/>
+  <rect x="484" y="304" width="76" height="8" rx="4" fill="#10B981"/>
+  <rect x="484" y="320" width="192" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="470" y="352" width="236" height="48" rx="12" fill="#FEF3C7"/>
+  <rect x="484" y="364" width="84" height="8" rx="4" fill="#D97706"/>
+  <rect x="484" y="380" width="166" height="8" rx="4" fill="#94A3B8"/>
+  <!-- Timer Pill -->
+  <rect x="92" y="274" width="128" height="60" rx="16" fill="#0F1E36"/>
+  <circle cx="122" cy="304" r="14" stroke="#F59E0B" stroke-width="3"/>
+  <path d="M122 296v9l6 4" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="148" y="298" width="52" height="12" rx="6" fill="#FFFFFF"/>
+</svg>
