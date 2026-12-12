@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, RefreshCw, Sparkles, Users } from 'lucide-react';
+import { ClipboardList, Plus, RefreshCw, Users } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
 import { apiFetch } from '@/lib/api';
@@ -107,7 +107,7 @@ export default function TeacherClassesPage() {
             href="/teacher/assignments/new"
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigoStudio-600 hover:bg-indigoStudio-700 text-white text-xs font-semibold"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <ClipboardList className="h-4 w-4" aria-hidden="true" />
             New Class Assignment
           </Link>
         </div>

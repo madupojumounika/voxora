@@ -7,9 +7,9 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta' });
 
 export const metadata: Metadata = {
-  title: 'K-12 Public Speaking & Debate Studio | Oracy & Bounded AI Coaching',
+  title: 'Voxora Studio | K-12 Public Speaking & Debate Platform',
   description:
-    'An international, AI-supported oracy, argumentation, and debate learning SaaS platform for Grades 5–12.',
+    'An international, AI-supported oracy, argumentation, and debate learning platform for Grades 5–12.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

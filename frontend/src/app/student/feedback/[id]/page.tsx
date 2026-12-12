@@ -9,7 +9,7 @@ import {
   Flag,
   Mic,
   RotateCcw,
-  Sparkles,
+  Target,
   UserCheck,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -113,7 +113,7 @@ export default function FeedbackReportPage() {
 
           <div className="bg-indigoStudio-50 rounded-2xl border border-indigoStudio-100 p-5 space-y-3">
             <h2 className="font-bold text-base flex items-center gap-2 text-indigoStudio-700">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
+              <Target className="h-5 w-5" aria-hidden="true" />
               One Actionable Next Step
             </h2>
             <p className="text-sm font-medium text-navy-900">{report.oneImprovement}</p>

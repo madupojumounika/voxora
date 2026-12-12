@@ -8,10 +8,10 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
+  Compass,
   KeyRound,
   MessageSquare,
   Mic,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -123,7 +123,7 @@ export default function StudentHomePage() {
         <section className="rounded-3xl bg-navy-900 text-white p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-200">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Compass className="h-4 w-4" aria-hidden="true" />
               Recommended Next Practice
             </span>
             <h1 className="text-2xl sm:text-3xl font-bold">Welcome back, {user.displayName}</h1>

@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
+  ClipboardList,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   MessageSquare,
   Mic,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -42,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (user.role === 'teacher') {
       return [
         { href: '/teacher/classes', label: 'Classes & Reviews', icon: Users },
-        { href: '/teacher/assignments/new', label: 'Assign Activity', icon: Sparkles },
+        { href: '/teacher/assignments/new', label: 'Assign Activity', icon: ClipboardList },
       ];
     }
     if (user.role === 'school_admin') {
@@ -69,10 +69,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
               <div>
                 <span className="font-bold text-sm sm:text-base tracking-tight block leading-none">
-                  K-12 Debate Studio
+                  Voxora Studio
                 </span>
                 <span className="text-[11px] text-slate-500 font-medium">
-                  Oracy &amp; Bounded AI Practice
+                  K-12 Speaking &amp; Debate
                 </span>
               </div>
             </Link>

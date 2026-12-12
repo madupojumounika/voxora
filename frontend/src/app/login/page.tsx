@@ -126,7 +126,7 @@ function LoginContent() {
               <span className="h-9 w-9 rounded-xl bg-navy-900 text-white flex items-center justify-center">
                 <GraduationCap className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span className="font-bold text-base">K-12 Debate Studio</span>
+              <span className="font-bold text-base">Voxora Studio</span>
             </Link>
             <span className="text-xs font-medium text-slate-500">
               {healthStatus === 'ready' && (
@@ -327,11 +327,11 @@ function LoginContent() {
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-indigoStudio-600" aria-hidden="true" />
-            <h2 className="font-bold text-base">Seeded Demo Personas</h2>
+            <h2 className="font-bold text-base">Quick-Access School Accounts</h2>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Click any role below to sign in instantly (password: <code className="bg-slate-100 px-1.5 py-0.5 rounded">DemoPass123!</code>).
-            Active demo class invite code: <code className="bg-indigoStudio-50 text-indigoStudio-700 px-1.5 py-0.5 rounded font-semibold">K12-DEBATE</code>.
+            Select any school role below to preview its workspace (password: <code className="bg-slate-100 px-1.5 py-0.5 rounded">DemoPass123!</code>).
+            Sample class invite code: <code className="bg-indigoStudio-50 text-indigoStudio-700 px-1.5 py-0.5 rounded font-semibold">K12-DEBATE</code>.
           </p>
           <div className="space-y-2">
             {DEMO_USERS.map((demo) => (

@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
   BookOpen,
+  CheckCircle2,
   Clock,
   Send,
   ShieldAlert,
-  Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
@@ -391,7 +391,7 @@ function DebateRoomContent() {
               ) : (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-2.5 text-emerald-900">
-                    <Sparkles className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
                     <span className="text-sm font-semibold">
                       All {totalTurns} turns completed! Ready for your formative debate debrief.
                     </span>
