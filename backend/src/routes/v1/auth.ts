@@ -42,7 +42,7 @@ authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
       throw new AppError(403, 'FORBIDDEN', 'This account is suspended. Please contact your school admin.');
     }
 
-    const token = signAuthToken(user._id.toString(), user.role);
+    const token = signAuthToken(user._id.toString(), user.role, user.tokenVersion ?? 0);
     res.cookie('k12_token', token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -137,7 +137,7 @@ authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next
       });
     }
 
-    const token = signAuthToken(user._id.toString(), user.role);
+    const token = signAuthToken(user._id.toString(), user.role, user.tokenVersion ?? 0);
     res.cookie('k12_token', token, {
       httpOnly: true,
       sameSite: 'lax',

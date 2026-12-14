@@ -30,6 +30,8 @@ const ModerationEventSchema = new Schema<IModerationEvent>(
 export interface IUsageQuota extends Document {
   schoolId: Types.ObjectId;
   maxDailySessionsPerStudent: number;
+  maxDailyAudioMinutesPerStudent: number;
+  maxDailyLlmTokensPerStudent: number;
   maxMonthlyAudioMinutes: number;
   maxMonthlyLlmTokens: number;
   usedMonthlyAudioMinutes: number;
@@ -40,6 +42,8 @@ const UsageQuotaSchema = new Schema<IUsageQuota>(
   {
     schoolId: { type: Schema.Types.ObjectId, ref: 'School', required: true, unique: true },
     maxDailySessionsPerStudent: { type: Number, default: 10 },
+    maxDailyAudioMinutesPerStudent: { type: Number, default: 30 },
+    maxDailyLlmTokensPerStudent: { type: Number, default: 50000 },
     maxMonthlyAudioMinutes: { type: Number, default: 3000 },
     maxMonthlyLlmTokens: { type: Number, default: 10000000 },
     usedMonthlyAudioMinutes: { type: Number, default: 0 },

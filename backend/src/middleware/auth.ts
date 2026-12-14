@@ -25,10 +25,11 @@ declare global {
 interface JwtPayload {
   sub: string;
   role: UserRole;
+  tv?: number;
 }
 
-export function signAuthToken(userId: string, role: UserRole): string {
-  return jwt.sign({ sub: userId, role }, env.jwtSecret, { expiresIn: '7d' });
+export function signAuthToken(userId: string, role: UserRole, tokenVersion = 0): string {
+  return jwt.sign({ sub: userId, role, tv: tokenVersion }, env.jwtSecret, { expiresIn: '7d' });
 }
 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -49,6 +50,9 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     }
     if (user.status === 'suspended') {
       throw new AppError(403, 'FORBIDDEN', 'This account is currently suspended. Contact your school admin.');
+    }
+    if (typeof decoded.tv === 'number' && decoded.tv !== (user.tokenVersion ?? 0)) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Your session was revoked by an administrator. Please sign in again.');
     }
 
     req.auth = {

@@ -28,6 +28,17 @@ export const sessionsRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
 
 async function enforceDailyQuota(studentId: string, schoolId: string | null): Promise<void> {
+  if (schoolId) {
+    const school = await School.findById(schoolId).select('status').lean();
+    if (school && (school.status === 'suspended' || school.status === 'archived')) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        `Your school account is currently ${school.status}. Please contact your school administrator.`
+      );
+    }
+  }
+
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
 
@@ -52,6 +63,69 @@ async function enforceDailyQuota(studentId: string, schoolId: string | null): Pr
       'QUOTA_EXCEEDED',
       `You have reached your daily limit of ${maxDaily} practice sessions. Great work today—come back tomorrow!`
     );
+  }
+}
+
+async function enforceResourceQuota(
+  schoolId: string | null,
+  actorId: string,
+  resource: 'audio' | 'llm'
+): Promise<void> {
+  if (!schoolId) return;
+  const quota = await UsageQuota.findOne({ schoolId });
+  if (!quota) return;
+
+  if (resource === 'audio' && quota.usedMonthlyAudioMinutes >= quota.maxMonthlyAudioMinutes) {
+    await recordAuditEvent({
+      schoolId,
+      actorId,
+      action: 'quota.audio_limit_reached',
+      resourceType: 'usage_quota',
+      metadata: {
+        usedMonthlyAudioMinutes: quota.usedMonthlyAudioMinutes,
+        maxMonthlyAudioMinutes: quota.maxMonthlyAudioMinutes,
+      },
+    });
+    throw new AppError(
+      429,
+      'QUOTA_EXCEEDED',
+      'Monthly school audio minutes quota has been reached. Typed fallback remains available or contact your admin.'
+    );
+  }
+
+  if (resource === 'llm' && quota.usedMonthlyLlmTokens >= quota.maxMonthlyLlmTokens) {
+    await recordAuditEvent({
+      schoolId,
+      actorId,
+      action: 'quota.llm_limit_reached',
+      resourceType: 'usage_quota',
+      metadata: {
+        usedMonthlyLlmTokens: quota.usedMonthlyLlmTokens,
+        maxMonthlyLlmTokens: quota.maxMonthlyLlmTokens,
+      },
+    });
+    throw new AppError(
+      429,
+      'QUOTA_EXCEEDED',
+      'Monthly school AI feedback token quota has been reached. Please contact your school administrator.'
+    );
+  }
+}
+
+async function recordQuotaUsage(
+  schoolId: string | null,
+  usage: { audioMinutes?: number; llmTokens?: number }
+): Promise<void> {
+  if (!schoolId) return;
+  const inc: Record<string, number> = {};
+  if (usage.audioMinutes && usage.audioMinutes > 0) {
+    inc.usedMonthlyAudioMinutes = Number(usage.audioMinutes.toFixed(2));
+  }
+  if (usage.llmTokens && usage.llmTokens > 0) {
+    inc.usedMonthlyLlmTokens = Math.round(usage.llmTokens);
+  }
+  if (Object.keys(inc).length > 0) {
+    await UsageQuota.findOneAndUpdate({ schoolId }, { $inc: inc });
   }
 }
 
@@ -160,6 +234,9 @@ sessionsRouter.post(
       }
 
       const inputMode = (req.body.inputMode as 'audio' | 'typed') || 'audio';
+      if (inputMode === 'audio') {
+        await enforceResourceQuota(req.auth!.schoolId, req.auth!.userId, 'audio');
+      }
       const typedText = typeof req.body.typedText === 'string' ? req.body.typedText.trim() : '';
       const audioDurationSec = req.body.audioDurationSec ? Number(req.body.audioDurationSec) : 35;
       const browserTranscript =
@@ -222,6 +299,11 @@ sessionsRouter.post(
         },
         { new: true, upsert: true }
       );
+
+      if (inputMode === 'audio') {
+        const minutes = Math.max(0.2, audioDurationSec / 60);
+        await recordQuotaUsage(req.auth!.schoolId, { audioMinutes: minutes });
+      }
 
       res.json({
         submission: {
@@ -355,6 +437,8 @@ sessionsRouter.post(
         moderationStatus: 'passed',
       });
 
+      await enforceResourceQuota(req.auth!.schoolId, req.auth!.userId, 'llm');
+
       const activity = await Activity.findById(session.activityId);
       const { output: aiOutput, providerModel } = await generateDebateOpponentTurn({
         motion: activity?.promptText || 'Classroom debate topic',
@@ -365,6 +449,9 @@ sessionsRouter.post(
         studentArgument: body.content,
         schoolId: req.auth!.schoolId,
         sessionId: session._id.toString(),
+      });
+      await recordQuotaUsage(req.auth!.schoolId, {
+        llmTokens: Math.max(180, Math.ceil((body.content.length + aiOutput.responseText.length) / 3)),
       });
 
       const aiTurn = await DebateTurn.create({
@@ -511,6 +598,8 @@ sessionsRouter.post(
         throw new AppError(500, 'INTERNAL_ERROR', 'No published rubric version is configured.');
       }
 
+      await enforceResourceQuota(req.auth!.schoolId, req.auth!.userId, 'llm');
+
       const { output, providerModel, promptVersion } = evaluateFormativeAttempt({
         mode: session.mode,
         inputMode,
@@ -518,6 +607,9 @@ sessionsRouter.post(
         audioDurationSec: submission?.audioDurationSec,
         lowAudioQuality: body.lowAudioQuality,
         gradeBand,
+      });
+      await recordQuotaUsage(req.auth!.schoolId, {
+        llmTokens: Math.max(250, Math.ceil(transcriptText.length / 3) + 200),
       });
 
       const report = await FeedbackReport.create({

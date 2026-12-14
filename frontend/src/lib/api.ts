@@ -57,3 +57,23 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   return data;
 }
+
+export async function apiDownloadCsv(path: string, filename: string): Promise<void> {
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('k12_token') : null;
+  const headers = new Headers();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const res = await fetch(path, { headers, credentials: 'include' });
+  if (!res.ok) {
+    throw new Error('Failed to export audit logs.');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

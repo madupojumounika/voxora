@@ -12,7 +12,7 @@ export interface ISchool extends Document {
   gradeLabelMap: Record<string, GradeBand>;
   audioRetentionDays: number;
   enabledDebateFormats: string[];
-  status: 'pilot' | 'active' | 'suspended';
+  status: 'pilot' | 'active' | 'suspended' | 'archived';
   createdAt: Date;
 }
 
@@ -37,7 +37,7 @@ const SchoolSchema = new Schema<ISchool>(
     },
     audioRetentionDays: { type: Number, default: 30, min: 1, max: 90 },
     enabledDebateFormats: { type: [String], default: ['3_turn_structured'] },
-    status: { type: String, enum: ['pilot', 'active', 'suspended'], default: 'pilot' },
+    status: { type: String, enum: ['pilot', 'active', 'suspended', 'archived'], default: 'pilot' },
   },
   { timestamps: true }
 );
@@ -55,6 +55,7 @@ export interface IUser extends Document {
   onboardingCompleted: boolean;
   consentStatus: ConsentStatus;
   status: 'active' | 'suspended';
+  tokenVersion: number;
   createdAt: Date;
 }
 
@@ -84,6 +85,7 @@ const UserSchema = new Schema<IUser>(
       default: 'pending',
     },
     status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+    tokenVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
