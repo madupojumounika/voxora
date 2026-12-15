@@ -75,7 +75,10 @@ export function errorHandler(
 
   const errMsg = err instanceof Error ? err.message : String(err);
   const errName = err instanceof Error ? err.name : 'UnknownError';
-  console.error(`[${correlationId}] Unhandled server error (${errName}):`, errMsg);
+  console.error(
+    `[${correlationId}] Unhandled server error (${errName}):`,
+    err instanceof Error && err.stack ? err.stack : errMsg
+  );
 
   const isDbConnectionError =
     /Mongo|buffering timed out|ECONNREFUSED|ServerSelectionError/i.test(`${errName} ${errMsg}`);

@@ -88,7 +88,32 @@ const RUBRIC_DIMENSIONS = [
   },
 ];
 
+let seedPromise: Promise<boolean> | null = null;
+
 export async function ensureSeedIfEmpty(): Promise<boolean> {
+  if (seedPromise) {
+    return seedPromise;
+  }
+
+  seedPromise = runSeedIfEmptyInternal().finally(() => {
+    seedPromise = null;
+  });
+
+  return seedPromise;
+}
+
+async function ensureRubric(versionCode: string, gradeBand: 'upper_primary' | 'lower_secondary' | 'upper_secondary') {
+  const existing = await RubricVersion.findOne({ versionCode });
+  if (existing) return existing;
+  return RubricVersion.create({
+    versionCode,
+    gradeBand,
+    status: 'published',
+    dimensions: RUBRIC_DIMENSIONS,
+  });
+}
+
+async function runSeedIfEmptyInternal(): Promise<boolean> {
   await connectDB();
 
   const existingUsers = await User.countDocuments();
@@ -106,14 +131,18 @@ export async function ensureSeedIfEmpty(): Promise<boolean> {
     status: 'pilot',
   });
 
-  await UsageQuota.create({
-    schoolId: school._id,
-    maxDailySessionsPerStudent: 10,
-    maxMonthlyAudioMinutes: 3000,
-    maxMonthlyLlmTokens: 10000000,
-    usedMonthlyAudioMinutes: 142,
-    usedMonthlyLlmTokens: 48200,
-  });
+  await UsageQuota.findOneAndUpdate(
+    { schoolId: school._id },
+    {
+      schoolId: school._id,
+      maxDailySessionsPerStudent: 10,
+      maxMonthlyAudioMinutes: 3000,
+      maxMonthlyLlmTokens: 10000000,
+      usedMonthlyAudioMinutes: 142,
+      usedMonthlyLlmTokens: 48200,
+    },
+    { upsert: true, new: true }
+  );
 
   const passwordHash = await bcrypt.hash('DemoPass123!', 10);
 
@@ -204,25 +233,10 @@ export async function ensureSeedIfEmpty(): Promise<boolean> {
     status: 'active',
   });
 
-  const [rubricPrimary, rubricLower, rubricUpper] = await RubricVersion.create([
-    {
-      versionCode: 'v1.0-upper-primary',
-      gradeBand: 'upper_primary',
-      status: 'published',
-      dimensions: RUBRIC_DIMENSIONS,
-    },
-    {
-      versionCode: 'v1.0-lower-secondary',
-      gradeBand: 'lower_secondary',
-      status: 'published',
-      dimensions: RUBRIC_DIMENSIONS,
-    },
-    {
-      versionCode: 'v1.0-upper-secondary',
-      gradeBand: 'upper_secondary',
-      status: 'published',
-      dimensions: RUBRIC_DIMENSIONS,
-    },
+  const [rubricPrimary, rubricLower, rubricUpper] = await Promise.all([
+    ensureRubric('v1.0-upper-primary', 'upper_primary'),
+    ensureRubric('v1.0-lower-secondary', 'lower_secondary'),
+    ensureRubric('v1.0-upper-secondary', 'upper_secondary'),
   ]);
 
   const activities = await Activity.create([

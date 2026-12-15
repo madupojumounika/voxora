@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { requireAuth, signAuthToken } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
@@ -17,9 +18,20 @@ import { hashInviteCode } from '../../utils/crypto.js';
 export const authRouter = Router();
 
 const LoginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(4),
 });
+
+async function verifyPassword(plainText: string, storedHash: string | undefined): Promise<boolean> {
+  if (!storedHash || typeof storedHash !== 'string' || !storedHash.startsWith('$2')) {
+    return false;
+  }
+  try {
+    return await bcrypt.compare(plainText, storedHash);
+  } catch {
+    return false;
+  }
+}
 
 authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
   try {
@@ -27,7 +39,7 @@ authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
     const { email, password } = req.body as z.infer<typeof LoginSchema>;
     const user = await User.findOne({ email: email.toLowerCase() });
 
-    if (!user || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       await recordAuditEvent({
         schoolId: user?.schoolId?.toString() || null,
         actorId: user?._id?.toString() || null,
@@ -57,7 +69,10 @@ authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
       metadata: { role: user.role },
     });
 
-    const school = user.schoolId ? await School.findById(user.schoolId) : null;
+    const school =
+      user.schoolId && mongoose.isValidObjectId(user.schoolId)
+        ? await School.findById(user.schoolId)
+        : null;
     res.json({
       token,
       user: {
