@@ -2,11 +2,23 @@
 
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, CheckCircle2, MessageSquare, Save } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Lightbulb, MessageSquare, Save, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
+import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { apiFetch, ApiClientError } from '@/lib/api';
 import type { Activity } from '@/lib/types';
+
+interface CoachingResult {
+  readinessScore: number;
+  summary: string;
+  hints: Array<{
+    field: 'claim' | 'reason' | 'evidence' | 'counterargument' | 'rebuttal';
+    status: 'strong' | 'needs_detail' | 'missing';
+    hint: string;
+  }>;
+  providerModel: string;
+}
 
 interface DraftRecord {
   _id: string;
@@ -71,6 +83,10 @@ function ArgumentLabContent() {
     rebuttal: '',
   });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [coaching, setCoaching] = useState<CoachingResult | null>(null);
+  const [coachingLoading, setCoachingLoading] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -120,7 +136,7 @@ function ArgumentLabContent() {
       .catch(() => {});
   }, [user, initialDraftId]);
 
-  async function saveDraftNow(nextForm = form, nextTitle = title, nextActId = activityId) {
+  async function saveDraftNow(nextForm = form, nextTitle = title, nextActId = activityId): Promise<string | null> {
     setSaveState('saving');
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('k12_arg_recovery', JSON.stringify(nextForm));
@@ -135,6 +151,8 @@ function ArgumentLabContent() {
             ...nextForm,
           }),
         });
+        setSaveState('saved');
+        return draftId;
       } else {
         const res = await apiFetch<{ draft: DraftRecord }>('/api/v1/arguments', {
           method: 'POST',
@@ -146,10 +164,43 @@ function ArgumentLabContent() {
         });
         setDraftId(res.draft._id);
         setDrafts((prev) => [res.draft, ...prev]);
+        setSaveState('saved');
+        return res.draft._id;
       }
-      setSaveState('saved');
     } catch (err) {
       if (err instanceof ApiClientError) setSaveState('error');
+      return null;
+    }
+  }
+
+  async function requestCoaching() {
+    setCoachingLoading(true);
+    try {
+      const id = (await saveDraftNow()) || draftId;
+      if (!id) return;
+      const res = await apiFetch<{ coaching: CoachingResult }>(`/api/v1/arguments/${id}/coach`, {
+        method: 'POST',
+      });
+      setCoaching(res.coaching);
+    } finally {
+      setCoachingLoading(false);
+    }
+  }
+
+  async function deleteCurrentDraft() {
+    if (!draftId) return;
+    setDeleting(true);
+    try {
+      await apiFetch(`/api/v1/arguments/${draftId}`, { method: 'DELETE' });
+      const remaining = drafts.filter((d) => d._id !== draftId);
+      setDrafts(remaining);
+      setDraftId(null);
+      setTitle('New Argument Case');
+      setForm({ claim: '', reason: '', evidence: '', counterargument: '', rebuttal: '' });
+      setCoaching(null);
+    } finally {
+      setDeleting(false);
+      setConfirmDeleteOpen(false);
     }
   }
 
@@ -278,10 +329,19 @@ function ArgumentLabContent() {
               </button>
               <button
                 type="button"
+                disabled={coachingLoading}
+                onClick={requestCoaching}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 text-sm font-semibold hover:bg-indigo-100 disabled:opacity-50"
+              >
+                <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                {coachingLoading ? 'Reviewing Structure...' : 'Get Socratic Coach Check'}
+              </button>
+              <button
+                type="button"
                 onClick={async () => {
-                  await saveDraftNow();
-                  const target = draftId
-                    ? `/student/debate?draftId=${draftId}${activityId ? `&activityId=${activityId}` : ''}`
+                  const id = (await saveDraftNow()) || draftId;
+                  const target = id
+                    ? `/student/debate?draftId=${id}${activityId ? `&activityId=${activityId}` : ''}`
                     : '/student/debate';
                   router.push(target);
                 }}
@@ -290,7 +350,46 @@ function ArgumentLabContent() {
                 <MessageSquare className="h-4 w-4" aria-hidden="true" />
                 Practise in AI Debate
               </button>
+              {draftId && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete Draft
+                </button>
+              )}
             </div>
+
+            {coaching && (
+              <div className="space-y-2 border-t border-slate-100 pt-3 text-xs">
+                <div className="flex items-center justify-between font-bold text-slate-900">
+                  <span>Case Readiness</span>
+                  <span>{coaching.readinessScore}%</span>
+                </div>
+                <p className="text-slate-600">{coaching.summary}</p>
+                <div className="space-y-1.5">
+                  {coaching.hints.map((h) => (
+                    <div key={h.field} className="rounded-lg bg-slate-50 p-2">
+                      <span className="font-bold capitalize">{h.field}:</span>{' '}
+                      <span
+                        className={
+                          h.status === 'strong'
+                            ? 'text-emerald-700 font-semibold'
+                            : h.status === 'needs_detail'
+                              ? 'text-amber-700 font-semibold'
+                              : 'text-rose-700 font-semibold'
+                        }
+                      >
+                        ({h.status.replace('_', ' ')})
+                      </span>
+                      <p className="text-slate-600 mt-0.5">{h.hint}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
@@ -337,6 +436,17 @@ function ArgumentLabContent() {
           </div>
         </aside>
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title="Delete Argument Draft?"
+        description="Permanently deletes this Argument Lab draft from your account."
+        confirmLabel="Delete Draft"
+        tone="danger"
+        busy={deleting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={deleteCurrentDraft}
+      />
     </AppShell>
   );
 }

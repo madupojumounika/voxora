@@ -121,12 +121,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </>
             ) : (
-              <Link
-                href="/login"
-                className="inline-flex items-center px-4 py-2 rounded-lg bg-indigoStudio-600 text-white text-sm font-semibold hover:bg-indigoStudio-700 transition"
-              >
-                Sign In
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition"
+                >
+                  Sign Up
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center px-4 py-2 rounded-lg bg-indigoStudio-600 text-white text-sm font-semibold hover:bg-indigoStudio-700 transition"
+                >
+                  Sign In
+                </Link>
+              </div>
             )}
           </div>
         </div>

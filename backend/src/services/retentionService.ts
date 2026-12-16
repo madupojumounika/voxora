@@ -27,3 +27,13 @@ export async function runRetentionPurge(actorId?: string | null): Promise<{ purg
 
   return { purgedCount };
 }
+
+export function startRetentionScheduler(intervalMs = 6 * 60 * 60 * 1000): NodeJS.Timeout {
+  const timer = setInterval(() => {
+    runRetentionPurge(null).catch((err) => {
+      console.error('Scheduled retention purge error:', err instanceof Error ? err.message : 'unknown');
+    });
+  }, intervalMs);
+  timer.unref();
+  return timer;
+}

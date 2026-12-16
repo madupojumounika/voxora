@@ -167,10 +167,10 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/login?tab=code"
+              href="/signup"
               className="hidden sm:inline-flex px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              Join Class Code
+              Sign Up
             </Link>
             <Link
               href="/login"
@@ -202,14 +202,14 @@ export default function LandingPage() {
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
-                  href="/login"
+                  href="/signup"
                   className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold text-sm shadow-sm transition"
                 >
-                  Enter Practice Studio
+                  Get Started / Sign Up
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/login?tab=code"
+                  href="/signup?role=student"
                   className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-navy-900 font-semibold text-sm transition"
                 >
                   Join with Class Code

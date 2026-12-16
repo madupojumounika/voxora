@@ -102,3 +102,44 @@ test('AUTH-02: POST /api/v1/auth/login rejects invalid credentials and malformed
   assert.equal(malformedRes.status, 400);
   assert.equal(malformedData.error?.code, 'VALIDATION_ERROR');
 });
+
+test('AUTH-03: POST /api/v1/auth/register creates new isolated school_admin workspace and blocks platform_admin signup', async () => {
+  const newAdminEmail = `principal.${Date.now()}@newschool.edu`;
+  const signupRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      displayName: 'Principal Rivera',
+      email: newAdminEmail,
+      password: 'NewSchoolPass123!',
+      role: 'school_admin',
+      schoolName: 'Summit Charter Academy',
+      countryCode: 'US',
+    }),
+  });
+  const signupData = (await signupRes.json()) as {
+    token?: string;
+    user?: { role: string; schoolName?: string | null };
+  };
+  assert.equal(signupRes.status, 201);
+  assert.equal(signupData.user?.role, 'school_admin');
+  assert.equal(signupData.user?.schoolName, 'Summit Charter Academy');
+  assert.ok(signupData.token);
+
+  const overviewRes = await fetch(`${baseUrl}/api/v1/admin/school/overview`, {
+    headers: { Authorization: `Bearer ${signupData.token}` },
+  });
+  assert.equal(overviewRes.status, 200);
+
+  const blockedPlatformSignup = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      displayName: 'Unauthorized Platform User',
+      email: `bad.platform.${Date.now()}@test.edu`,
+      password: 'Password123!',
+      role: 'platform_admin',
+    }),
+  });
+  assert.equal(blockedPlatformSignup.status, 400);
+});

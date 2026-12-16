@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ClipboardList, Plus, RefreshCw, Users } from 'lucide-react';
+import { ClipboardList, Download, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
-import { apiFetch } from '@/lib/api';
+import { ConfirmModal } from '@/components/admin/ConfirmModal';
+import { apiDownloadCsv, apiFetch, ApiClientError } from '@/lib/api';
 import { GRADE_BAND_LABELS, type GradeBand } from '@/lib/types';
 
 interface ClassroomItem {
@@ -35,6 +36,15 @@ interface SubmissionItem {
   feedbackReport?: { _id: string; oneImprovement: string; teacherNote?: string } | null;
 }
 
+interface TeacherAnalytics {
+  totalClasses: number;
+  totalStudents: number;
+  pendingConsentCount: number;
+  totalCompletedSessions: number;
+  audioSessions: number;
+  typedSessions: number;
+}
+
 export default function TeacherClassesPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -42,29 +52,76 @@ export default function TeacherClassesPage() {
   const [classes, setClasses] = useState<ClassroomItem[]>([]);
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
+  const [analytics, setAnalytics] = useState<TeacherAnalytics | null>(null);
   const [newName, setNewName] = useState('');
   const [newBand, setNewBand] = useState<GradeBand>('lower_secondary');
   const [creating, setCreating] = useState(false);
+  const [subSearch, setSubSearch] = useState('');
+  const [subModeFilter, setSubModeFilter] = useState('all');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    action: (() => Promise<void>) | null;
+  }>({ open: false, title: '', description: '', confirmLabel: 'Confirm', action: null });
 
   async function loadData() {
     const res = await apiFetch<{
       classes: ClassroomItem[];
       assignments: AssignmentItem[];
       submissions: SubmissionItem[];
+      analytics?: TeacherAnalytics;
     }>('/api/v1/teacher/classes');
     setClasses(res.classes || []);
     setAssignments(res.assignments || []);
     setSubmissions(res.submissions || []);
+    setAnalytics(res.analytics || null);
   }
 
   async function toggleAssignmentStatus(id: string, current: string) {
+    setError(null);
     const next = current === 'closed' ? 'active' : 'closed';
-    await apiFetch(`/api/v1/teacher/assignments/${id}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: next }),
-    });
-    await loadData();
+    try {
+      await apiFetch(`/api/v1/teacher/assignments/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: next }),
+      });
+      setNotice(`Assignment marked ${next}.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Unable to update assignment status.');
+    }
   }
+
+  async function runConfirmed(action: (() => Promise<void>) | null) {
+    if (!action) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Action failed.');
+    } finally {
+      setBusy(false);
+      setConfirmState((prev) => ({ ...prev, open: false, action: null }));
+    }
+  }
+
+  const visibleSubmissions = useMemo(() => {
+    return submissions.filter((sub) => {
+      const q = subSearch.toLowerCase();
+      const matchText =
+        !q ||
+        (sub.studentId?.displayName || '').toLowerCase().includes(q) ||
+        (sub.activityId?.title || '').toLowerCase().includes(q);
+      const matchMode = subModeFilter === 'all' || sub.mode === subModeFilter;
+      return matchText && matchMode;
+    });
+  }, [submissions, subSearch, subModeFilter]);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -98,9 +155,9 @@ export default function TeacherClassesPage() {
       <div className="space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold">Teacher Lite • Classes &amp; Reviews</h1>
+            <h1 className="text-2xl font-bold">Teacher Console • Classes, Analytics &amp; Reviews</h1>
             <p className="text-sm text-slate-600">
-              Manage your rosters, rotating invite codes, and inspect enrolled students&apos; submissions.
+              Manage your rosters, rotating invite codes, assignment lifecycles, and inspect enrolled students&apos; submissions.
             </p>
           </div>
           <Link
@@ -110,6 +167,40 @@ export default function TeacherClassesPage() {
             <ClipboardList className="h-4 w-4" aria-hidden="true" />
             New Class Assignment
           </Link>
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800">
+            {notice}
+          </div>
+        )}
+
+        {/* Class Analytics Overview */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-slate-500">Active Classes</p>
+            <p className="mt-1 text-2xl font-bold">{analytics?.totalClasses ?? classes.length}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-slate-500">Enrolled Students</p>
+            <p className="mt-1 text-2xl font-bold">{analytics?.totalStudents ?? 0}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-slate-500">Pending Consent</p>
+            <p className="mt-1 text-2xl font-bold text-amber-700">{analytics?.pendingConsentCount ?? 0}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-slate-500">Recent Submissions</p>
+            <p className="mt-1 text-2xl font-bold">{analytics?.totalCompletedSessions ?? submissions.length}</p>
+            <p className="text-[11px] text-slate-500">
+              {analytics ? `${analytics.audioSessions} audio · ${analytics.typedSessions} typed` : 'All modes'}
+            </p>
+          </div>
         </div>
 
         {/* Create Class */}
@@ -175,19 +266,29 @@ export default function TeacherClassesPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-y border-slate-100 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-y border-slate-100 py-2.5 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
                   <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
                   {c.students.length} Enrolled Student(s)
                 </span>
-                <button
-                  type="button"
-                  onClick={() => rotateCode(c._id)}
-                  className="inline-flex items-center gap-1 font-semibold text-indigoStudio-700 hover:underline"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Rotate Invite Code
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => apiDownloadCsv(`/api/v1/teacher/classes/${c._id}/export`, `${c.name}-roster.csv`)}
+                    className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:underline"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => rotateCode(c._id)}
+                    className="inline-flex items-center gap-1 font-semibold text-indigoStudio-700 hover:underline"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Rotate Code
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -197,18 +298,41 @@ export default function TeacherClassesPage() {
                   c.students.map((st) => (
                     <div
                       key={st._id}
-                      className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-3 py-2"
+                      className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-lg px-3 py-2"
                     >
                       <span className="font-medium">{st.displayName}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-semibold ${
-                          st.consentStatus === 'granted'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        Consent: {st.consentStatus}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-semibold ${
+                            st.consentStatus === 'granted'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          Consent: {st.consentStatus}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmState({
+                              open: true,
+                              title: `Remove ${st.displayName} from ${c.name}?`,
+                              description: 'Removes this student from the class roster while keeping their historical records intact.',
+                              confirmLabel: 'Remove Student',
+                              action: async () => {
+                                await apiFetch(`/api/v1/teacher/classes/${c._id}/students/${st._id}`, {
+                                  method: 'DELETE',
+                                });
+                                setNotice(`Removed ${st.displayName} from ${c.name}.`);
+                                await loadData();
+                              },
+                            })
+                          }
+                          className="text-rose-600 hover:underline font-semibold"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -248,6 +372,26 @@ export default function TeacherClassesPage() {
                     >
                       {a.status === 'closed' ? 'Reopen' : 'Close'}
                     </button>
+                    <button
+                      type="button"
+                      aria-label="Delete assignment"
+                      onClick={() =>
+                        setConfirmState({
+                          open: true,
+                          title: 'Delete Assignment?',
+                          description: `Deletes "${a.activityId?.title || 'this assignment'}" from your class schedule.`,
+                          confirmLabel: 'Delete Assignment',
+                          action: async () => {
+                            await apiFetch(`/api/v1/teacher/assignments/${a._id}`, { method: 'DELETE' });
+                            setNotice('Assignment deleted.');
+                            await loadData();
+                          },
+                        })
+                      }
+                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -257,7 +401,29 @@ export default function TeacherClassesPage() {
 
         {/* Student Submissions for Review */}
         <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
-          <h2 className="font-bold text-lg">Recent Student Submissions</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-lg">Recent Student Submissions ({visibleSubmissions.length})</h2>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="search"
+                placeholder="Search student or activity..."
+                value={subSearch}
+                onChange={(e) => setSubSearch(e.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+              />
+              <select
+                aria-label="Filter submissions by mode"
+                value={subModeFilter}
+                onChange={(e) => setSubModeFilter(e.target.value)}
+                className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option value="all">All Modes</option>
+                <option value="speaking">Speaking</option>
+                <option value="argument_lab">Argument Lab</option>
+                <option value="ai_debate">AI Debate</option>
+              </select>
+            </div>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -270,7 +436,7 @@ export default function TeacherClassesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {submissions.map((sub) => (
+                {visibleSubmissions.map((sub) => (
                   <tr key={sub._id}>
                     <td className="py-3 pr-4 font-medium">{sub.studentId?.displayName || 'Student'}</td>
                     <td className="py-3 pr-4">{sub.activityId?.title || 'Activity'}</td>
@@ -297,6 +463,17 @@ export default function TeacherClassesPage() {
           </div>
         </section>
       </div>
+
+      <ConfirmModal
+        open={confirmState.open}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel={confirmState.confirmLabel}
+        tone="danger"
+        busy={busy}
+        onCancel={() => setConfirmState((prev) => ({ ...prev, open: false, action: null }))}
+        onConfirm={() => runConfirmed(confirmState.action)}
+      />
     </AppShell>
   );
 }

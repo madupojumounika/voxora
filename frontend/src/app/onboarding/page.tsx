@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -9,8 +9,14 @@ import { apiFetch, ApiClientError } from '@/lib/api';
 import type { GradeBand } from '@/lib/types';
 
 export default function OnboardingPage() {
-  const { user, refreshUser } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace('/login');
+    }
+  }, [loading, user, router]);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [gradeBand, setGradeBand] = useState<GradeBand>(user?.gradeBand || 'lower_secondary');

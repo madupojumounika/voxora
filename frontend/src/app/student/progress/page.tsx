@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { BookOpen, Shield, Trash2, TrendingUp } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
-import { apiFetch } from '@/lib/api';
+import { ConfirmModal } from '@/components/admin/ConfirmModal';
+import { apiFetch, ApiClientError } from '@/lib/api';
 
 interface ProgressSession {
   _id: string;
@@ -32,6 +33,9 @@ export default function StudentProgressPage() {
   const [trends, setTrends] = useState<Record<string, { latest: string; count: number }>>({});
   const [recommended, setRecommended] = useState('');
   const [deletionMsg, setDeletionMsg] = useState<string | null>(null);
+  const [deletionError, setDeletionError] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!loading && !user) router.push('/login');
@@ -55,11 +59,20 @@ export default function StudentProgressPage() {
   }, [user]);
 
   async function requestDeletion() {
-    await apiFetch('/api/v1/privacy/deletion-requests', {
-      method: 'POST',
-      body: JSON.stringify({ reason: 'Student requested account and audio deletion' }),
-    });
-    setDeletionMsg('Your data deletion request has been logged and queued for your administrator.');
+    setDeleting(true);
+    setDeletionError(null);
+    try {
+      await apiFetch('/api/v1/privacy/deletion-requests', {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Student requested account and audio deletion' }),
+      });
+      setDeletionMsg('Your data deletion request has been logged and queued for your administrator.');
+    } catch (err) {
+      setDeletionError(err instanceof ApiClientError ? err.message : 'Unable to submit deletion request.');
+    } finally {
+      setDeleting(false);
+      setConfirmDeleteOpen(false);
+    }
   }
 
   const visibleSessions =
@@ -204,16 +217,28 @@ export default function StudentProgressPage() {
             </p>
             <button
               type="button"
-              onClick={requestDeletion}
+              onClick={() => setConfirmDeleteOpen(true)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Request Data Deletion
             </button>
             {deletionMsg && <p className="text-xs font-medium text-emerald-700">{deletionMsg}</p>}
+            {deletionError && <p className="text-xs font-medium text-rose-700">{deletionError}</p>}
           </section>
         </div>
       </div>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title="Request Permanent Data Deletion?"
+        description="This sends a deletion request to your school and platform administrator to purge your practice sessions, private audio recordings, and argument drafts."
+        confirmLabel="Submit Deletion Request"
+        tone="danger"
+        busy={deleting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={requestDeletion}
+      />
     </AppShell>
   );
 }

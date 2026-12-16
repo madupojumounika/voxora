@@ -18,7 +18,7 @@ import {
   Submission,
   UsageQuota,
 } from '../../models/index.js';
-import { evaluateFormativeAttempt, generateDebateOpponentTurn } from '../../services/aiGateway.js';
+import { evaluateFormativeAttemptWithAI, generateDebateOpponentTurn } from '../../services/aiGateway.js';
 import { recordAuditEvent } from '../../services/auditService.js';
 import { screenContent } from '../../services/moderationService.js';
 import { buildPrivateAudioKey, readPrivateAudio, savePrivateAudio } from '../../services/storageService.js';
@@ -600,7 +600,7 @@ sessionsRouter.post(
 
       await enforceResourceQuota(req.auth!.schoolId, req.auth!.userId, 'llm');
 
-      const { output, providerModel, promptVersion } = evaluateFormativeAttempt({
+      const { output, providerModel, promptVersion } = await evaluateFormativeAttemptWithAI({
         mode: session.mode,
         inputMode,
         transcript: transcriptText,

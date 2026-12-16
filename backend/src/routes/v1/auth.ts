@@ -4,11 +4,13 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { requireAuth, signAuthToken } from '../../middleware/auth.js';
 import { AppError } from '../../middleware/errorHandler.js';
+import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { validateBody } from '../../middleware/validate.js';
 import {
   Classroom,
   ClassMembership,
   School,
+  UsageQuota,
   User,
 } from '../../models/index.js';
 import { ensureSeedIfEmpty } from '../../seed/seedData.js';
@@ -16,6 +18,13 @@ import { recordAuditEvent } from '../../services/auditService.js';
 import { hashInviteCode } from '../../utils/crypto.js';
 
 export const authRouter = Router();
+
+const authRateLimiter = createRateLimiter({
+  keyPrefix: 'auth',
+  windowMs: 10 * 60 * 1000,
+  max: 60,
+  message: 'Too many authentication attempts. Please wait a few minutes and try again.',
+});
 
 const LoginSchema = z.object({
   email: z.string().trim().email(),
@@ -33,7 +42,7 @@ async function verifyPassword(plainText: string, storedHash: string | undefined)
   }
 }
 
-authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
+authRouter.post('/login', authRateLimiter, validateBody(LoginSchema), async (req, res, next) => {
   try {
     await ensureSeedIfEmpty();
     const { email, password } = req.body as z.infer<typeof LoginSchema>;
@@ -96,15 +105,18 @@ authRouter.post('/login', validateBody(LoginSchema), async (req, res, next) => {
 });
 
 const RegisterSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(6),
-  displayName: z.string().min(2).max(80),
-  role: z.enum(['student', 'teacher']).default('student'),
+  displayName: z.string().trim().min(2).max(80),
+  role: z.enum(['student', 'teacher', 'school_admin']).default('student'),
   inviteCode: z.string().optional(),
+  schoolName: z.string().trim().min(2).max(120).optional(),
+  countryCode: z.string().trim().length(2).optional(),
 });
 
-authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next) => {
+authRouter.post('/register', authRateLimiter, validateBody(RegisterSchema), async (req, res, next) => {
   try {
+    await ensureSeedIfEmpty();
     const body = req.body as z.infer<typeof RegisterSchema>;
     const existing = await User.findOne({ email: body.email.toLowerCase() });
     if (existing) {
@@ -112,10 +124,35 @@ authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next
     }
 
     let schoolId = null;
+    let schoolName: string | null = null;
     let gradeBand: 'upper_primary' | 'lower_secondary' | 'upper_secondary' | undefined = 'lower_secondary';
     let classroomId = null;
 
-    if (body.inviteCode && body.inviteCode.trim()) {
+    if (body.role === 'school_admin') {
+      if (!body.schoolName) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'School or Institution Name is required when creating a School Admin workspace.'
+        );
+      }
+      const createdSchool = await School.create({
+        name: body.schoolName,
+        countryCode: (body.countryCode || 'US').toUpperCase(),
+        status: 'pilot',
+      });
+      await UsageQuota.create({ schoolId: createdSchool._id });
+      schoolId = createdSchool._id;
+      schoolName = createdSchool.name;
+      gradeBand = undefined;
+      await recordAuditEvent({
+        schoolId: createdSchool._id.toString(),
+        action: 'school.created',
+        resourceType: 'school',
+        resourceId: createdSchool._id.toString(),
+        metadata: { via: 'self_service_signup', countryCode: createdSchool.countryCode },
+      });
+    } else if (body.inviteCode && body.inviteCode.trim()) {
       const codeHash = hashInviteCode(body.inviteCode);
       const classroom = await Classroom.findOne({
         inviteCodeHash: codeHash,
@@ -128,8 +165,9 @@ authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next
       gradeBand = classroom.gradeBand;
       classroomId = classroom._id;
     } else {
-      const defaultSchool = await School.findOne({ status: { $ne: 'suspended' } });
+      const defaultSchool = await School.findOne({ status: { $nin: ['suspended', 'archived'] } });
       schoolId = defaultSchool?._id || null;
+      schoolName = defaultSchool?.name || null;
     }
 
     const passwordHash = await bcrypt.hash(body.password, 10);
@@ -140,8 +178,8 @@ authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next
       role: body.role,
       displayName: body.displayName,
       gradeBand,
-      onboardingCompleted: body.role === 'teacher',
-      consentStatus: body.role === 'teacher' ? 'granted' : 'pending',
+      onboardingCompleted: body.role === 'teacher' || body.role === 'school_admin',
+      consentStatus: body.role === 'teacher' || body.role === 'school_admin' ? 'granted' : 'pending',
     });
 
     if (classroomId && body.role === 'student') {
@@ -179,6 +217,7 @@ authRouter.post('/register', validateBody(RegisterSchema), async (req, res, next
         onboardingCompleted: user.onboardingCompleted,
         consentStatus: user.consentStatus,
         schoolId: user.schoolId,
+        schoolName,
       },
     });
   } catch (err) {

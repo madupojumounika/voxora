@@ -77,3 +77,16 @@ export async function apiDownloadCsv(path: string, filename: string): Promise<vo
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+export async function apiFetchBlobUrl(path: string): Promise<string | null> {
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('k12_token') : null;
+  const headers = new Headers();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const res = await fetch(path, { headers, credentials: 'include' });
+  if (!res.ok) {
+    return null;
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}

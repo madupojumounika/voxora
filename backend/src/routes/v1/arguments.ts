@@ -5,6 +5,7 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { requireRole } from '../../middleware/rbac.js';
 import { validateBody } from '../../middleware/validate.js';
 import { ArgumentDraft } from '../../models/index.js';
+import { coachArgumentDraft } from '../../services/aiGateway.js';
 
 export const argumentsRouter = Router();
 
@@ -77,3 +78,42 @@ argumentsRouter.put(
     }
   }
 );
+
+argumentsRouter.delete('/:id', requireAuth, requireRole('student'), async (req, res, next) => {
+  try {
+    const draft = await ArgumentDraft.findById(req.params.id);
+    if (!draft) {
+      throw new AppError(404, 'NOT_FOUND', 'Argument draft not found.');
+    }
+    if (draft.studentId.toString() !== req.auth!.userId) {
+      throw new AppError(403, 'FORBIDDEN', 'You can only delete your own argument drafts.');
+    }
+    await ArgumentDraft.deleteOne({ _id: draft._id });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+argumentsRouter.post('/:id/coach', requireAuth, requireRole('student'), async (req, res, next) => {
+  try {
+    const draft = await ArgumentDraft.findById(req.params.id);
+    if (!draft) {
+      throw new AppError(404, 'NOT_FOUND', 'Argument draft not found.');
+    }
+    if (draft.studentId.toString() !== req.auth!.userId) {
+      throw new AppError(403, 'FORBIDDEN', 'You can only request coaching on your own drafts.');
+    }
+    const coaching = await coachArgumentDraft({
+      title: draft.title,
+      claim: draft.claim,
+      reason: draft.reason,
+      evidence: draft.evidence,
+      counterargument: draft.counterargument,
+      rebuttal: draft.rebuttal,
+    });
+    res.json({ coaching });
+  } catch (err) {
+    next(err);
+  }
+});

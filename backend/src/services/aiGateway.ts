@@ -312,3 +312,162 @@ export function evaluateFormativeAttempt(params: {
     promptVersion: `rubric-eval-v1.0-${params.gradeBand}`,
   };
 }
+
+export async function evaluateFormativeAttemptWithAI(params: {
+  mode: 'speaking' | 'argument_lab' | 'ai_debate';
+  inputMode: 'audio' | 'typed';
+  transcript: string;
+  audioDurationSec?: number | null;
+  lowAudioQuality?: boolean;
+  gradeBand: GradeBand;
+}): Promise<{ output: EvaluationOutput; providerModel: string; promptVersion: string }> {
+  const baseline = evaluateFormativeAttempt(params);
+  if (!env.openAiApiKey) {
+    return baseline;
+  }
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${env.openAiApiKey}`,
+      },
+      body: JSON.stringify({
+        model: env.openAiModel,
+        temperature: 0.25,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content: [
+              `You are a K-12 formative speaking and debate coach for grade band: ${params.gradeBand}.`,
+              'Never invent fake quotes; quote short exact excerpts from the student transcript.',
+              'Never compute a single composite numerical score.',
+              'Keep delivery separated: if inputMode is typed or audio is low quality, keep delivery as provided.',
+              'Return valid JSON matching keys: delivery, contentDimensions, whatWorked (1-2 strings), oneImprovement, practiceSuggestion.',
+            ].join('\n'),
+          },
+          {
+            role: 'user',
+            content: JSON.stringify({
+              mode: params.mode,
+              inputMode: params.inputMode,
+              baselineDelivery: baseline.output.delivery,
+              transcript: params.transcript,
+            }),
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (res.ok) {
+      const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const raw = json.choices?.[0]?.message?.content;
+      if (raw) {
+        const parsed = EvaluationOutputSchema.parse(JSON.parse(raw));
+        // Enforce strict delivery policy regardless of LLM output
+        if (params.inputMode === 'typed' || params.lowAudioQuality) {
+          parsed.delivery = baseline.output.delivery;
+        }
+        return {
+          output: parsed,
+          providerModel: env.openAiModel,
+          promptVersion: `rubric-eval-llm-v1.0-${params.gradeBand}`,
+        };
+      }
+    }
+  } catch {
+    // Graceful fallback to deterministic formative evaluation
+  }
+
+  return baseline;
+}
+
+export interface ArgumentCoachingFeedback {
+  readinessScore: number;
+  summary: string;
+  hints: Array<{
+    field: 'claim' | 'reason' | 'evidence' | 'counterargument' | 'rebuttal';
+    status: 'strong' | 'needs_detail' | 'missing';
+    hint: string;
+  }>;
+  providerModel: string;
+}
+
+export async function coachArgumentDraft(draft: {
+  title: string;
+  claim: string;
+  reason: string;
+  evidence: string;
+  counterargument: string;
+  rebuttal: string;
+}): Promise<ArgumentCoachingFeedback> {
+  const fields: Array<{
+    field: 'claim' | 'reason' | 'evidence' | 'counterargument' | 'rebuttal';
+    value: string;
+    promptHint: string;
+  }> = [
+    {
+      field: 'claim',
+      value: draft.claim,
+      promptHint: 'State one clear, debatable stance rather than a broad topic label.',
+    },
+    {
+      field: 'reason',
+      value: draft.reason,
+      promptHint: 'Explain why your claim matters using a "because..." cause-and-effect link.',
+    },
+    {
+      field: 'evidence',
+      value: draft.evidence,
+      promptHint: 'Add a concrete school, community, or everyday example proving your reason.',
+    },
+    {
+      field: 'counterargument',
+      value: draft.counterargument,
+      promptHint: 'Name the strongest fair objection an opponent would raise.',
+    },
+    {
+      field: 'rebuttal',
+      value: draft.rebuttal,
+      promptHint: 'Explain why your claim still holds or offer a fair compromise.',
+    },
+  ];
+
+  const hints = fields.map((f) => {
+    const words = f.value.trim().split(/\s+/).filter(Boolean).length;
+    if (words === 0) {
+      return { field: f.field, status: 'missing' as const, hint: f.promptHint };
+    }
+    if (words < 8) {
+      return {
+        field: f.field,
+        status: 'needs_detail' as const,
+        hint: `Good start (${words} words). Expand slightly: ${f.promptHint}`,
+      };
+    }
+    return {
+      field: f.field,
+      status: 'strong' as const,
+      hint: 'Clear and well-developed—check that it connects directly back to your main claim.',
+    };
+  });
+
+  const completed = hints.filter((h) => h.status === 'strong').length;
+  const readinessScore = Math.round((completed / 5) * 100);
+  const summary =
+    readinessScore >= 80
+      ? 'Case is debate-ready. Test your rebuttal flow in the AI Debate Room.'
+      : readinessScore >= 40
+        ? 'Solid core structure. Strengthen any missing or short sections before debating.'
+        : 'Early draft stage—start by clarifying your claim, reason, and one concrete example.';
+
+  return {
+    readinessScore,
+    summary,
+    hints,
+    providerModel: 'socratic-coach-v1.0',
+  };
+}

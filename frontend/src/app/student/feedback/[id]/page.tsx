@@ -8,13 +8,14 @@ import {
   CheckCircle2,
   Flag,
   Mic,
+  Printer,
   RotateCcw,
   Target,
   UserCheck,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiFetchBlobUrl } from '@/lib/api';
 import type { FeedbackReport, ProficiencyIndicator } from '@/lib/types';
 
 const BADGE_STYLE: Record<ProficiencyIndicator, string> = {
@@ -32,6 +33,7 @@ export default function FeedbackReportPage() {
 
   const [report, setReport] = useState<FeedbackReport | null>(null);
   const [activityInfo, setActivityInfo] = useState<{ title?: string; type?: string }>({});
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [flagOpen, setFlagOpen] = useState(false);
   const [flagReason, setFlagReason] = useState('');
   const [flagSubmitted, setFlagSubmitted] = useState(false);
@@ -42,15 +44,25 @@ export default function FeedbackReportPage() {
 
   useEffect(() => {
     if (!user || !params.id) return;
+    let urlToRevoke: string | null = null;
     apiFetch<{
       report: FeedbackReport;
-      session: { activityId?: { title?: string; type?: string } };
+      session: { _id: string; activityId?: { title?: string; type?: string } };
+      submission?: { privateAudioKey?: string | null };
     }>(`/api/v1/sessions/feedback/${params.id}`)
-      .then((res) => {
+      .then(async (res) => {
         setReport(res.report);
         setActivityInfo(res.session?.activityId || {});
+        if (res.submission?.privateAudioKey && res.session?._id) {
+          const blobUrl = await apiFetchBlobUrl(`/api/v1/sessions/${res.session._id}/audio`);
+          urlToRevoke = blobUrl;
+          setAudioUrl(blobUrl);
+        }
       })
       .catch(() => {});
+    return () => {
+      if (urlToRevoke) URL.revokeObjectURL(urlToRevoke);
+    };
   }, [user, params.id]);
 
   async function submitFlag(e: React.FormEvent) {
@@ -88,13 +100,23 @@ export default function FeedbackReportPage() {
             </p>
             <h1 className="text-2xl font-bold">{activityInfo.title || 'Practice Feedback Report'}</h1>
           </div>
-          <Link
-            href={retryHref}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigoStudio-600 hover:bg-indigoStudio-700 text-white text-sm font-semibold"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Retry Now
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold print:hidden"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Print Report
+            </button>
+            <Link
+              href={retryHref}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigoStudio-600 hover:bg-indigoStudio-700 text-white text-sm font-semibold print:hidden"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Retry Now
+            </Link>
+          </div>
         </div>
 
         {/* Section 1: What Worked + One Next Step */}
@@ -154,6 +176,13 @@ export default function FeedbackReportPage() {
                 <p className="text-xs text-slate-500">Observation</p>
                 <p className="text-xs text-slate-700 mt-1">{report.delivery.observation}</p>
               </div>
+            </div>
+          )}
+
+          {audioUrl && (
+            <div className="pt-2 border-t border-slate-100 space-y-1.5 print:hidden">
+              <p className="text-xs font-semibold text-slate-600">Play Back Your Private Recording</p>
+              <audio controls src={audioUrl} className="w-full" />
             </div>
           )}
         </section>

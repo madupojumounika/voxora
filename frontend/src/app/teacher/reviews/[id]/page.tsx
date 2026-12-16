@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { CheckCircle2, Lock } from 'lucide-react';
+import { CheckCircle2, Flag, Lock } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useAuth } from '@/components/AuthProvider';
-import { apiFetch, ApiClientError } from '@/lib/api';
+import { apiFetch, apiFetchBlobUrl, ApiClientError } from '@/lib/api';
 import type { FeedbackReport, ProficiencyIndicator } from '@/lib/types';
 
 export default function TeacherReviewPage() {
@@ -16,6 +16,7 @@ export default function TeacherReviewPage() {
   const [report, setReport] = useState<FeedbackReport | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [hasAudio, setHasAudio] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [studentName, setStudentName] = useState('');
   const [activityTitle, setActivityTitle] = useState('');
   const [transcript, setTranscript] = useState('');
@@ -23,6 +24,9 @@ export default function TeacherReviewPage() {
   const [overrideDim, setOverrideDim] = useState('Reasoning');
   const [overrideInd, setOverrideInd] = useState<ProficiencyIndicator>('Proficient');
   const [overrideReason, setOverrideReason] = useState('');
+  const [flagOpen, setFlagOpen] = useState(false);
+  const [flagSummary, setFlagSummary] = useState('');
+  const [flagSaved, setFlagSaved] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,24 +36,55 @@ export default function TeacherReviewPage() {
 
   useEffect(() => {
     if (!user || !params.id) return;
+    let objectUrlToRevoke: string | null = null;
     apiFetch<{
       report: FeedbackReport;
       session: { _id: string; studentId?: { displayName: string }; activityId?: { title: string } };
       submission?: { verifiedTranscript?: string; privateAudioKey?: string | null };
     }>(`/api/v1/teacher/reviews/${params.id}`)
-      .then((res) => {
+      .then(async (res) => {
         setReport(res.report);
         setSessionId(res.session?._id || null);
-        setHasAudio(Boolean(res.submission?.privateAudioKey));
+        const audioAvailable = Boolean(res.submission?.privateAudioKey);
+        setHasAudio(audioAvailable);
         setStudentName(res.session?.studentId?.displayName || 'Student');
         setActivityTitle(res.session?.activityId?.title || 'Activity');
         setTranscript(res.submission?.verifiedTranscript || '');
         setTeacherNote(res.report.teacherNote || '');
+        if (res.report.teacherOverride) {
+          setOverrideDim(res.report.teacherOverride.dimension);
+          setOverrideInd(res.report.teacherOverride.indicator);
+          setOverrideReason(res.report.teacherOverride.reason);
+        }
+        if (audioAvailable && res.session?._id) {
+          const blobUrl = await apiFetchBlobUrl(`/api/v1/sessions/${res.session._id}/audio`);
+          objectUrlToRevoke = blobUrl;
+          setAudioUrl(blobUrl);
+        }
       })
       .catch((err) => {
         setError(err instanceof ApiClientError ? err.message : 'Unable to load submission.');
       });
+    return () => {
+      if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
+    };
   }, [user, params.id]);
+
+  async function submitModerationFlag(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sessionId || !flagSummary.trim()) return;
+    await apiFetch('/api/v1/safety/report', {
+      method: 'POST',
+      body: JSON.stringify({
+        sessionId,
+        category: 'teacher_safeguarding_review',
+        summary: flagSummary.trim(),
+      }),
+    });
+    setFlagSaved(true);
+    setFlagOpen(false);
+    setFlagSummary('');
+  }
 
   async function saveCoaching(e: React.FormEvent) {
     e.preventDefault();
@@ -103,9 +138,47 @@ export default function TeacherReviewPage() {
               {hasAudio && sessionId && (
                 <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
                   <p className="text-xs font-semibold text-slate-700">Private Student Audio Recording</p>
-                  <audio controls src={`/api/v1/sessions/${sessionId}/audio`} className="w-full" />
+                  {audioUrl ? (
+                    <audio controls src={audioUrl} className="w-full" />
+                  ) : (
+                    <p className="text-xs text-slate-500">Audio clip purged or unavailable under retention policy.</p>
+                  )}
                 </div>
               )}
+
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setFlagOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline"
+                >
+                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Escalate / Flag Safety Concern
+                </button>
+                {flagSaved && (
+                  <p className="text-xs font-medium text-emerald-700">
+                    Safety concern logged into Platform Moderation Queue.
+                  </p>
+                )}
+                {flagOpen && (
+                  <form onSubmit={submitModerationFlag} className="space-y-2 pt-1">
+                    <textarea
+                      rows={2}
+                      required
+                      placeholder="Describe safeguarding or rubric concern..."
+                      value={flagSummary}
+                      onChange={(e) => setFlagSummary(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 p-2.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Submit Escalation
+                    </button>
+                  </form>
+                )}
+              </div>
             </section>
 
             {/* Right: AI Breakdown + Teacher Coaching & Override */}
@@ -126,6 +199,12 @@ export default function TeacherReviewPage() {
 
               <form onSubmit={saveCoaching} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                 <h2 className="font-bold text-base">Teacher Coaching Note &amp; Rubric Override</h2>
+                {report.teacherOverride && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs text-indigo-950">
+                    Active Override: <strong>{report.teacherOverride.dimension}</strong> →{' '}
+                    <strong>{report.teacherOverride.indicator}</strong> ({report.teacherOverride.reason})
+                  </div>
+                )}
                 {savedMsg && (
                   <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4" />

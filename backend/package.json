@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "seed": "tsc && node dist/seed/runSeed.js",
-    "test": "tsc && node --test dist/tests/qaMatrix.test.js dist/tests/authLogin.test.js",
+    "test": "tsc && node --test dist/tests/qaMatrix.test.js dist/tests/authLogin.test.js dist/tests/saasFeatures.test.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
