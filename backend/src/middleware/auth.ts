@@ -12,6 +12,7 @@ export interface AuthContext {
   gradeBand?: GradeBand;
   consentStatus: ConsentStatus;
   onboardingCompleted: boolean;
+  cmsPermissions: string[];
 }
 
 declare global {
@@ -63,6 +64,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       gradeBand: user.gradeBand,
       consentStatus: user.consentStatus,
       onboardingCompleted: user.onboardingCompleted,
+      cmsPermissions: Array.isArray(user.cmsPermissions) ? user.cmsPermissions : [],
     };
     next();
   } catch (err) {

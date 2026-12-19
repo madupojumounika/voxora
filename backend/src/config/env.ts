@@ -10,6 +10,10 @@ export const env = {
   jwtSecret:
     (process.env.JWT_SECRET || '').trim() || 'k12-studio-dev-jwt-secret-change-in-prod-2026',
   frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
+  corsExtraOrigins: (process.env.CORS_EXTRA_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   openAiApiKey: process.env.OPENAI_API_KEY || '',
   openAiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
 };

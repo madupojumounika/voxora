@@ -18,6 +18,7 @@ import {
   User,
 } from '../models/index.js';
 import { hashInviteCode } from '../utils/crypto.js';
+import { ensureCmsSeedIfEmpty } from './cmsSeed.js';
 
 const RUBRIC_DIMENSIONS = [
   {
@@ -118,6 +119,7 @@ async function runSeedIfEmptyInternal(): Promise<boolean> {
 
   const existingUsers = await User.countDocuments();
   if (existingUsers > 0) {
+    await ensureCmsSeedIfEmpty();
     return false;
   }
 
@@ -486,6 +488,8 @@ async function runSeedIfEmptyInternal(): Promise<boolean> {
       metadata: { policyVersion: 'v1.0-2026', method: 'school_portal' },
     },
   ]);
+
+  await ensureCmsSeedIfEmpty();
 
   console.log('Seeded K-12 Public Speaking & Debate Studio database successfully!');
   return true;

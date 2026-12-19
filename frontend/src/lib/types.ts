@@ -1,4 +1,42 @@
-export type UserRole = 'student' | 'teacher' | 'school_admin' | 'platform_admin';
+export type UserRole =
+  | 'student'
+  | 'teacher'
+  | 'school_admin'
+  | 'platform_admin'
+  | 'content_admin';
+export type CmsPermission =
+  | 'pages'
+  | 'services'
+  | 'blog'
+  | 'careers'
+  | 'clients'
+  | 'testimonials'
+  | 'faqs'
+  | 'legal'
+  | 'media'
+  | 'enquiries'
+  | 'settings'
+  | 'publish';
+
+export const CMS_PERMISSION_OPTIONS: Array<{
+  key: CmsPermission;
+  label: string;
+  description: string;
+}> = [
+  { key: 'settings', label: 'Site Settings', description: 'Brand info, tagline, contact & SEO defaults' },
+  { key: 'pages', label: 'Pages & Sections', description: 'Edit landing & corporate page sections' },
+  { key: 'services', label: 'Services / Products', description: 'Manage service & product offerings' },
+  { key: 'blog', label: 'Blog / Insights', description: 'Author & update articles' },
+  { key: 'careers', label: 'Careers & Applicants', description: 'Manage job openings & resumes' },
+  { key: 'clients', label: 'Clients & Partners', description: 'Verified partner profiles & logos' },
+  { key: 'testimonials', label: 'Testimonials', description: 'Verified educator & partner quotes' },
+  { key: 'faqs', label: 'FAQs', description: 'Manage FAQ categories & answers' },
+  { key: 'legal', label: 'Legal Policies', description: 'Privacy Policy & Terms drafts' },
+  { key: 'enquiries', label: 'Contact Enquiries', description: 'View & triage inbound enquiries' },
+  { key: 'media', label: 'Media Library', description: 'Upload, replace & delete media assets' },
+  { key: 'publish', label: 'Publish Authority', description: 'Publish/unpublish live public content' },
+];
+
 export type GradeBand = 'upper_primary' | 'lower_secondary' | 'upper_secondary';
 export type ProficiencyIndicator = 'Emerging' | 'Developing' | 'Proficient' | 'Strong' | 'Not Assessed';
 
@@ -15,6 +53,17 @@ export interface AuthUser {
   consentStatus: 'pending' | 'granted' | 'revoked';
   schoolId: string | null;
   schoolName?: string | null;
+  cmsPermissions?: CmsPermission[];
+}
+
+export function getDefaultDashboardRoute(user: Pick<AuthUser, 'role' | 'onboardingCompleted'>): string {
+  if (user.role === 'student') {
+    return user.onboardingCompleted ? '/student' : '/onboarding';
+  }
+  if (user.role === 'teacher') return '/teacher/classes';
+  if (user.role === 'school_admin') return '/admin/school';
+  if (user.role === 'content_admin') return '/admin/cms';
+  return '/admin/platform';
 }
 
 export interface Activity {

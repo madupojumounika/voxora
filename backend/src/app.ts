@@ -8,9 +8,11 @@ import { env } from './config/env.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
 import { activitiesRouter } from './routes/v1/activities.js';
 import { adminRouter } from './routes/v1/admin.js';
+import { adminCmsRouter } from './routes/v1/adminCms.js';
 import { argumentsRouter } from './routes/v1/arguments.js';
 import { authRouter } from './routes/v1/auth.js';
 import { onboardingRouter } from './routes/v1/onboarding.js';
+import { publicCmsRouter } from './routes/v1/publicCms.js';
 import { safetyRouter } from './routes/v1/safety.js';
 import { sessionsRouter } from './routes/v1/sessions.js';
 import { teacherRouter } from './routes/v1/teacher.js';
@@ -20,6 +22,7 @@ export function createApp() {
 
   const allowedOrigins = new Set([
     env.frontendOrigin,
+    ...env.corsExtraOrigins,
     'http://localhost:3000',
     'http://127.0.0.1:3000',
     'http://localhost:3001',
@@ -32,7 +35,7 @@ export function createApp() {
         if (!origin || allowedOrigins.has(origin)) {
           callback(null, true);
         } else {
-          callback(null, true);
+          callback(null, false);
         }
       },
       credentials: true,
@@ -81,6 +84,7 @@ export function createApp() {
     }
   });
 
+  app.use('/api/v1/public', publicCmsRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/onboarding', onboardingRouter);
   app.use('/api/v1/activities', activitiesRouter);
@@ -88,6 +92,7 @@ export function createApp() {
   app.use('/api/v1/arguments', argumentsRouter);
   app.use('/api/v1', safetyRouter);
   app.use('/api/v1/teacher', teacherRouter);
+  app.use('/api/v1/admin/cms', adminCmsRouter);
   app.use('/api/v1/admin', adminRouter);
 
   app.use(errorHandler);

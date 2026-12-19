@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiClientError } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
-import type { AuthUser } from '@/lib/types';
+import { getDefaultDashboardRoute, type AuthUser } from '@/lib/types';
 
 type SignupRole = 'student' | 'teacher' | 'school_admin' | 'platform_admin';
 
@@ -113,10 +113,7 @@ const ROLE_OPTIONS: RoleConfig[] = [
 ];
 
 function routeForUser(user: AuthUser): string {
-  if (user.role === 'student') return user.onboardingCompleted ? '/student' : '/onboarding';
-  if (user.role === 'teacher') return '/teacher/classes';
-  if (user.role === 'school_admin') return '/admin/school';
-  return '/admin/platform';
+  return getDefaultDashboardRoute(user);
 }
 
 function SignupContent() {

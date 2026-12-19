@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  FileText,
   GraduationCap,
   HelpCircle,
   Mic,
@@ -19,9 +20,9 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiClientError } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
-import type { AuthUser } from '@/lib/types';
+import { getDefaultDashboardRoute, type AuthUser } from '@/lib/types';
 
-type PortalRole = 'student' | 'teacher' | 'school_admin' | 'platform_admin';
+type PortalRole = 'student' | 'teacher' | 'school_admin' | 'content_admin' | 'platform_admin';
 
 const PORTALS: Array<{
   id: PortalRole;
@@ -64,6 +65,16 @@ const PORTALS: Array<{
     icon: Building2,
   },
   {
+    id: 'content_admin',
+    label: 'Content Admin',
+    headline: 'Tavlori Website CMS',
+    description: 'Manage corporate pages, services, blog insights, media assets, careers, and enquiries.',
+    image: '/images/teacher-admin.jpg',
+    fallbackImage: '/images/teacher-admin.svg',
+    badgeColor: 'bg-sky-500/20 text-sky-200 border-sky-400/30',
+    icon: FileText,
+  },
+  {
     id: 'platform_admin',
     label: 'Platform Admin',
     headline: 'Global Platform Operations',
@@ -76,12 +87,7 @@ const PORTALS: Array<{
 ];
 
 function routeForUser(user: AuthUser): string {
-  if (user.role === 'student') {
-    return user.onboardingCompleted ? '/student' : '/onboarding';
-  }
-  if (user.role === 'teacher') return '/teacher/classes';
-  if (user.role === 'school_admin') return '/admin/school';
-  return '/admin/platform';
+  return getDefaultDashboardRoute(user);
 }
 
 function LoginContent() {
@@ -90,7 +96,8 @@ function LoginContent() {
   const legacyTab = searchParams.get('tab');
 
   const [selectedPortal, setSelectedPortal] = useState<PortalRole>(
-    initialRoleParam && ['student', 'teacher', 'school_admin', 'platform_admin'].includes(initialRoleParam)
+    initialRoleParam &&
+      ['student', 'teacher', 'school_admin', 'content_admin', 'platform_admin'].includes(initialRoleParam)
       ? initialRoleParam
       : 'student'
   );
@@ -311,7 +318,7 @@ function LoginContent() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist" aria-label="Preview role dashboards">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="tablist" aria-label="Preview role dashboards">
             {PORTALS.map((portal) => {
               const Icon = portal.icon;
               const active = selectedPortal === portal.id;

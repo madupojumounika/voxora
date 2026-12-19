@@ -204,7 +204,11 @@ adminRouter.patch(
       ) {
         throw new AppError(403, 'FORBIDDEN', 'Cannot modify users outside your school tenant.');
       }
-      if (target.role === 'school_admin' || target.role === 'platform_admin') {
+      if (
+        target.role === 'school_admin' ||
+        target.role === 'content_admin' ||
+        target.role === 'platform_admin'
+      ) {
         throw new AppError(403, 'FORBIDDEN', 'Administrator roles cannot be reassigned from this route.');
       }
 
@@ -252,8 +256,11 @@ adminRouter.patch(
         throw new AppError(403, 'FORBIDDEN', 'Cannot modify users outside your school tenant.');
       }
 
-      if (target.role === 'platform_admin' && req.auth!.role !== 'platform_admin') {
-        throw new AppError(403, 'FORBIDDEN', 'Cannot suspend a platform administrator.');
+      if (
+        (target.role === 'platform_admin' || target.role === 'content_admin') &&
+        req.auth!.role !== 'platform_admin'
+      ) {
+        throw new AppError(403, 'FORBIDDEN', 'Cannot suspend a platform or content administrator.');
       }
       if (target._id.toString() === req.auth!.userId && body.status === 'suspended') {
         throw new AppError(400, 'VALIDATION_ERROR', 'You cannot suspend your own active admin account.');
@@ -495,6 +502,144 @@ adminRouter.patch(
       });
 
       res.json({ school });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+const ProvisionContentAdminSchema = z.object({
+  displayName: z.string().min(2).max(80),
+  email: z.string().trim().email(),
+  password: z.string().min(8),
+  cmsPermissions: z
+    .array(
+      z.enum([
+        'pages',
+        'services',
+        'blog',
+        'careers',
+        'clients',
+        'testimonials',
+        'faqs',
+        'legal',
+        'media',
+        'enquiries',
+        'settings',
+        'publish',
+      ])
+    )
+    .min(1)
+    .default(['pages', 'services', 'blog', 'careers', 'clients', 'testimonials', 'faqs', 'media', 'enquiries', 'publish']),
+});
+
+adminRouter.post(
+  '/platform/content-admins',
+  requireAuth,
+  requireRole('platform_admin'),
+  validateBody(ProvisionContentAdminSchema),
+  async (req, res, next) => {
+    try {
+      const body = req.body as z.infer<typeof ProvisionContentAdminSchema>;
+      const existing = await User.findOne({ email: body.email.toLowerCase() });
+      if (existing) {
+        throw new AppError(409, 'CONFLICT', 'A user with this email already exists.');
+      }
+
+      const passwordHash = await bcrypt.hash(body.password, 10);
+      const user = await User.create({
+        schoolId: null,
+        email: body.email.toLowerCase(),
+        passwordHash,
+        role: 'content_admin',
+        displayName: body.displayName,
+        onboardingCompleted: true,
+        consentStatus: 'granted',
+        cmsPermissions: body.cmsPermissions,
+      });
+
+      await recordAuditEvent({
+        actorId: req.auth!.userId,
+        action: 'user.content_admin_provisioned',
+        resourceType: 'user',
+        resourceId: user._id.toString(),
+        metadata: { role: 'content_admin', cmsPermissions: body.cmsPermissions },
+      });
+
+      res.status(201).json({
+        user: {
+          _id: user._id,
+          displayName: user.displayName,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          cmsPermissions: user.cmsPermissions,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+const UpdateContentAdminSchema = z.object({
+  cmsPermissions: z
+    .array(
+      z.enum([
+        'pages',
+        'services',
+        'blog',
+        'careers',
+        'clients',
+        'testimonials',
+        'faqs',
+        'legal',
+        'media',
+        'enquiries',
+        'settings',
+        'publish',
+      ])
+    )
+    .min(1),
+});
+
+adminRouter.patch(
+  '/platform/content-admins/:id',
+  requireAuth,
+  requireRole('platform_admin'),
+  validateBody(UpdateContentAdminSchema),
+  async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        throw new AppError(404, 'NOT_FOUND', 'Content Admin user not found.');
+      }
+      const body = req.body as z.infer<typeof UpdateContentAdminSchema>;
+      const target = await User.findById(req.params.id);
+      if (!target || target.role !== 'content_admin') {
+        throw new AppError(404, 'NOT_FOUND', 'Content Admin user not found.');
+      }
+
+      target.cmsPermissions = body.cmsPermissions;
+      await target.save();
+
+      await recordAuditEvent({
+        actorId: req.auth!.userId,
+        action: 'user.content_admin_updated',
+        resourceType: 'user',
+        resourceId: target._id.toString(),
+        metadata: { cmsPermissions: body.cmsPermissions },
+      });
+
+      res.json({
+        user: {
+          _id: target._id,
+          displayName: target.displayName,
+          email: target.email,
+          role: target.role,
+          status: target.status,
+          cmsPermissions: target.cmsPermissions,
+        },
+      });
     } catch (err) {
       next(err);
     }

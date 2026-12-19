@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity as ActivityIcon,
   AlertTriangle,
   Download,
+  FileText,
   FlaskConical,
   Plus,
   ShieldAlert,
@@ -15,7 +17,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { AdminSidebarLayout } from '@/components/admin/AdminSidebarLayout';
 import { ConfirmModal } from '@/components/admin/ConfirmModal';
 import { apiDownloadCsv, apiFetch, ApiClientError } from '@/lib/api';
-import type { GradeBand } from '@/lib/types';
+import { CMS_PERMISSION_OPTIONS, type CmsPermission, type GradeBand } from '@/lib/types';
 
 interface RubricDimension {
   key: 'delivery' | 'structure' | 'reasoning' | 'evidence' | 'rebuttal' | 'respectful_communication';
@@ -45,6 +47,7 @@ interface PlatformOverview {
     email: string;
     role: string;
     status: 'active' | 'suspended';
+    cmsPermissions?: CmsPermission[];
     schoolId?: { _id: string; name: string } | null;
   }>;
   activities: Array<{
@@ -167,6 +170,17 @@ export default function PlatformAdminConsolePage() {
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminRole, setAdminRole] = useState<'school_admin' | 'teacher'>('school_admin');
+  const [cmsAdminName, setCmsAdminName] = useState('');
+  const [cmsAdminEmail, setCmsAdminEmail] = useState('');
+  const [cmsAdminPassword, setCmsAdminPassword] = useState('');
+  const [cmsAdminPerms, setCmsAdminPerms] = useState<CmsPermission[]>([
+    'pages',
+    'services',
+    'blog',
+    'media',
+  ]);
+  const [editingCmsUserId, setEditingCmsUserId] = useState<string | null>(null);
+  const [editingCmsPerms, setEditingCmsPerms] = useState<CmsPermission[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [userPage, setUserPage] = useState(1);
 
@@ -399,6 +413,64 @@ export default function PlatformAdminConsolePage() {
     }
   }
 
+  function togglePerm(list: CmsPermission[], perm: CmsPermission): CmsPermission[] {
+    return list.includes(perm) ? list.filter((p) => p !== perm) : [...list, perm];
+  }
+
+  async function provisionContentAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    if (cmsAdminPerms.length === 0) {
+      setError('Select at least one CMS permission for the Content Admin.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiFetch('/api/v1/admin/platform/content-admins', {
+        method: 'POST',
+        body: JSON.stringify({
+          displayName: cmsAdminName.trim(),
+          email: cmsAdminEmail.trim(),
+          password: cmsAdminPassword,
+          cmsPermissions: cmsAdminPerms,
+        }),
+      });
+      setCmsAdminName('');
+      setCmsAdminEmail('');
+      setCmsAdminPassword('');
+      setNotice('Provisioned Content Admin account cleanly.');
+      await loadPlatform();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Could not provision Content Admin.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveContentAdminPerms(userId: string) {
+    if (editingCmsPerms.length === 0) {
+      setError('Select at least one CMS permission.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiFetch(`/api/v1/admin/platform/content-admins/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ cmsPermissions: editingCmsPerms }),
+      });
+      setEditingCmsUserId(null);
+      setNotice('Updated Content Admin permissions.');
+      await loadPlatform();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Could not update CMS permissions.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createRubric(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -606,6 +678,15 @@ export default function PlatformAdminConsolePage() {
         badgeText="Platform Operations Console"
         title="Global Platform Governance"
         subtitle="Multi-tenant school provisioning, approved topic catalogue, Tier 1–4 moderation queue, immutable rubric versioning, quotas, audit logs, and system health."
+        headerActions={
+          <Link
+            href="/admin/cms"
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            Open Website CMS
+          </Link>
+        }
         activeTab={tab}
         onSelectTab={(id) => setTab(id as typeof tab)}
         errorMsg={error}
@@ -957,6 +1038,82 @@ export default function PlatformAdminConsolePage() {
               </section>
             </div>
 
+            {/* PROVISION CONTENT ADMIN FOR CMS */}
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Provision Content Admin (Website CMS)</h2>
+                  <p className="text-xs text-slate-500">
+                    Content Admins manage assigned Tavlori corporate website CMS modules only and have zero K-12 student or school tenant access.
+                  </p>
+                </div>
+                <Link
+                  href="/admin/cms"
+                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                >
+                  Open Website CMS &rarr;
+                </Link>
+              </div>
+              <form onSubmit={provisionContentAdmin} className="space-y-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Full Name"
+                    value={cmsAdminName}
+                    onChange={(e) => setCmsAdminName(e.target.value)}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <input
+                    type="email"
+                    required
+                    placeholder="Corporate CMS Email"
+                    value={cmsAdminEmail}
+                    onChange={(e) => setCmsAdminEmail(e.target.value)}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Temporary Password (8+ chars)"
+                    value={cmsAdminPassword}
+                    onChange={(e) => setCmsAdminPassword(e.target.value)}
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">Assigned CMS Module Permissions</p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                    {CMS_PERMISSION_OPTIONS.map((opt) => (
+                      <label
+                        key={opt.key}
+                        className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs hover:bg-slate-100"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={cmsAdminPerms.includes(opt.key)}
+                          onChange={() => setCmsAdminPerms((prev) => togglePerm(prev, opt.key))}
+                          className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span>
+                          <span className="block font-semibold text-slate-800">{opt.label}</span>
+                          <span className="block text-[10px] text-slate-500">{opt.description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  + Provision Content Admin
+                </button>
+              </form>
+            </section>
+
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-900">
@@ -991,9 +1148,32 @@ export default function PlatformAdminConsolePage() {
                           {u.displayName} <span className="font-normal text-slate-400">({u.email})</span>
                         </td>
                         <td className="py-2 pr-3">{u.schoolId?.name || 'Global'}</td>
-                        <td className="py-2 pr-3 capitalize">{u.role.replace('_', ' ')}</td>
+                        <td className="py-2 pr-3 capitalize">
+                          <span>{u.role.replace('_', ' ')}</span>
+                          {u.role === 'content_admin' && u.cmsPermissions && (
+                            <span className="mt-1 block text-[10px] font-medium lowercase text-indigo-700">
+                              [{u.cmsPermissions.join(', ')}]
+                            </span>
+                          )}
+                        </td>
                         <td className="py-2 pr-3 capitalize">{u.status}</td>
-                        <td className="flex gap-3 py-2">
+                        <td className="flex flex-wrap gap-3 py-2">
+                          {u.role === 'content_admin' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (editingCmsUserId === u._id) {
+                                  setEditingCmsUserId(null);
+                                } else {
+                                  setEditingCmsUserId(u._id);
+                                  setEditingCmsPerms(u.cmsPermissions || []);
+                                }
+                              }}
+                              className="font-semibold text-sky-700 hover:underline"
+                            >
+                              {editingCmsUserId === u._id ? 'Close Permissions' : 'CMS Scopes'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() =>
@@ -1047,6 +1227,42 @@ export default function PlatformAdminConsolePage() {
                   </tbody>
                 </table>
               </div>
+              {editingCmsUserId && (
+                <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/50 p-4 text-xs">
+                  <div className="flex items-center justify-between">
+                    <p className="font-bold text-slate-900">
+                      Edit Content Admin Permissions ({data.users.find((u) => u._id === editingCmsUserId)?.email})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setEditingCmsUserId(null)}
+                      className="text-slate-500 underline"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {CMS_PERMISSION_OPTIONS.map((opt) => (
+                      <label key={opt.key} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+                        <input
+                          type="checkbox"
+                          checked={editingCmsPerms.includes(opt.key)}
+                          onChange={() => setEditingCmsPerms((prev) => togglePerm(prev, opt.key))}
+                        />
+                        <span className="font-medium text-slate-800">{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => saveContentAdminPerms(editingCmsUserId)}
+                    className="rounded-lg bg-indigo-600 px-3.5 py-1.5 font-semibold text-white hover:bg-indigo-700"
+                  >
+                    Save CMS Permissions
+                  </button>
+                </div>
+              )}
               {totalUserPages > 1 && (
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span>

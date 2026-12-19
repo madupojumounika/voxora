@@ -97,6 +97,7 @@ authRouter.post('/login', authRateLimiter, validateBody(LoginSchema), async (req
         consentStatus: user.consentStatus,
         schoolId: user.schoolId,
         schoolName: school?.name || null,
+        cmsPermissions: user.cmsPermissions || [],
       },
     });
   } catch (err) {
@@ -295,6 +296,7 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
         consentStatus: user.consentStatus,
         schoolId: user.schoolId,
         schoolName: school?.name || null,
+        cmsPermissions: user.cmsPermissions || [],
       },
       school,
       classes: memberships.map((m) => m.classroomId),

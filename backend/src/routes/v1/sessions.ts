@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { requireAuth } from '../../middleware/auth.js';
@@ -639,6 +639,71 @@ sessionsRouter.post(
   }
 );
 
+async function assertCanInspectSession(
+  req: Request,
+  session: { studentId: { toString(): string }; schoolId?: { toString(): string } | null },
+  resourceType: 'feedback_report' | 'practice_session',
+  resourceId: string
+): Promise<void> {
+  const role = req.auth!.role;
+
+  if (role === 'student' && session.studentId.toString() !== req.auth!.userId) {
+    await recordAuditEvent({
+      schoolId: req.auth!.schoolId,
+      actorId: req.auth!.userId,
+      action: 'rbac.access_denied',
+      resourceType,
+      resourceId,
+    });
+    throw new AppError(403, 'FORBIDDEN', 'You can only view your own sessions and feedback reports.');
+  }
+
+  if (role === 'teacher') {
+    const teacherClasses = await Classroom.find({ teacherId: req.auth!.userId }).select('_id');
+    const membership = await ClassMembership.findOne({
+      classroomId: { $in: teacherClasses.map((c) => c._id) },
+      studentId: session.studentId,
+      status: 'active',
+    });
+    if (!membership) {
+      await recordAuditEvent({
+        schoolId: req.auth!.schoolId,
+        actorId: req.auth!.userId,
+        action: 'rbac.access_denied',
+        resourceType,
+        resourceId,
+      });
+      throw new AppError(403, 'FORBIDDEN', 'Student is not enrolled in your classes.');
+    }
+    return;
+  }
+
+  if (role === 'school_admin') {
+    if (!req.auth!.schoolId || session.schoolId?.toString() !== req.auth!.schoolId) {
+      await recordAuditEvent({
+        schoolId: req.auth!.schoolId,
+        actorId: req.auth!.userId,
+        action: 'rbac.access_denied',
+        resourceType,
+        resourceId,
+      });
+      throw new AppError(403, 'FORBIDDEN', 'Cannot inspect sessions outside your school tenant.');
+    }
+    return;
+  }
+
+  if (role === 'content_admin') {
+    await recordAuditEvent({
+      schoolId: req.auth!.schoolId,
+      actorId: req.auth!.userId,
+      action: 'rbac.access_denied',
+      resourceType,
+      resourceId,
+    });
+    throw new AppError(403, 'FORBIDDEN', 'Content admins cannot inspect K-12 learner sessions.');
+  }
+}
+
 sessionsRouter.get('/feedback/:reportId', requireAuth, async (req, res, next) => {
   try {
     const report = await FeedbackReport.findById(req.params.reportId);
@@ -654,28 +719,7 @@ sessionsRouter.get('/feedback/:reportId', requireAuth, async (req, res, next) =>
       throw new AppError(404, 'NOT_FOUND', 'Associated session not found.');
     }
 
-    if (req.auth!.role === 'student' && session.studentId.toString() !== req.auth!.userId) {
-      await recordAuditEvent({
-        schoolId: req.auth!.schoolId,
-        actorId: req.auth!.userId,
-        action: 'rbac.access_denied',
-        resourceType: 'feedback_report',
-        resourceId: req.params.reportId,
-      });
-      throw new AppError(403, 'FORBIDDEN', 'You can only view your own feedback reports.');
-    }
-
-    if (req.auth!.role === 'teacher') {
-      const teacherClasses = await Classroom.find({ teacherId: req.auth!.userId }).select('_id');
-      const membership = await ClassMembership.findOne({
-        classroomId: { $in: teacherClasses.map((c) => c._id) },
-        studentId: session.studentId,
-        status: 'active',
-      });
-      if (!membership) {
-        throw new AppError(403, 'FORBIDDEN', 'Student is not enrolled in your classes.');
-      }
-    }
+    await assertCanInspectSession(req, session, 'feedback_report', req.params.reportId);
 
     const submission = await Submission.findOne({ sessionId: session._id });
     const turns = await DebateTurn.find({ sessionId: session._id }).sort({ turnIndex: 1, createdAt: 1 });
@@ -745,35 +789,7 @@ sessionsRouter.get('/:id', requireAuth, async (req, res, next) => {
       throw new AppError(404, 'NOT_FOUND', 'Practice session not found.');
     }
 
-    if (req.auth!.role === 'student' && session.studentId.toString() !== req.auth!.userId) {
-      await recordAuditEvent({
-        schoolId: req.auth!.schoolId,
-        actorId: req.auth!.userId,
-        action: 'rbac.access_denied',
-        resourceType: 'practice_session',
-        resourceId: req.params.id,
-      });
-      throw new AppError(403, 'FORBIDDEN', 'Access denied to another student\'s session.');
-    }
-
-    if (req.auth!.role === 'teacher') {
-      const teacherClasses = await Classroom.find({ teacherId: req.auth!.userId }).select('_id');
-      const membership = await ClassMembership.findOne({
-        classroomId: { $in: teacherClasses.map((c) => c._id) },
-        studentId: session.studentId,
-        status: 'active',
-      });
-      if (!membership) {
-        await recordAuditEvent({
-          schoolId: req.auth!.schoolId,
-          actorId: req.auth!.userId,
-          action: 'rbac.access_denied',
-          resourceType: 'practice_session',
-          resourceId: req.params.id,
-        });
-        throw new AppError(403, 'FORBIDDEN', 'You can only inspect sessions for your enrolled students.');
-      }
-    }
+    await assertCanInspectSession(req, session, 'practice_session', req.params.id);
 
     const submission = await Submission.findOne({ sessionId: session._id });
     const turns = await DebateTurn.find({ sessionId: session._id }).sort({ turnIndex: 1, createdAt: 1 });

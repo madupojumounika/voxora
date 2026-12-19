@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BookOpen,
   ClipboardList,
+  FileText,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -48,7 +49,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (user.role === 'school_admin') {
       return [{ href: '/admin/school', label: 'School Console', icon: ShieldCheck }];
     }
-    return [{ href: '/admin/platform', label: 'Platform Console', icon: ShieldCheck }];
+    if (user.role === 'content_admin') {
+      return [{ href: '/admin/cms', label: 'Website CMS', icon: FileText }];
+    }
+    return [
+      { href: '/admin/platform', label: 'Platform Console', icon: ShieldCheck },
+      { href: '/admin/cms', label: 'Website CMS', icon: FileText },
+    ];
   }, [user]);
 
   return (

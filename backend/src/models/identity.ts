@@ -1,6 +1,11 @@
 import mongoose, { Schema, type Document, type Types } from 'mongoose';
 
-export type UserRole = 'student' | 'teacher' | 'school_admin' | 'platform_admin';
+export type UserRole =
+  | 'student'
+  | 'teacher'
+  | 'school_admin'
+  | 'content_admin'
+  | 'platform_admin';
 export type GradeBand = 'upper_primary' | 'lower_secondary' | 'upper_secondary';
 export type ConsentStatus = 'pending' | 'granted' | 'revoked';
 
@@ -56,6 +61,7 @@ export interface IUser extends Document {
   consentStatus: ConsentStatus;
   status: 'active' | 'suspended';
   tokenVersion: number;
+  cmsPermissions?: string[];
   createdAt: Date;
 }
 
@@ -66,7 +72,7 @@ const UserSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true },
     role: {
       type: String,
-      enum: ['student', 'teacher', 'school_admin', 'platform_admin'],
+      enum: ['student', 'teacher', 'school_admin', 'content_admin', 'platform_admin'],
       required: true,
       index: true,
     },
@@ -86,6 +92,7 @@ const UserSchema = new Schema<IUser>(
     },
     status: { type: String, enum: ['active', 'suspended'], default: 'active' },
     tokenVersion: { type: Number, default: 0 },
+    cmsPermissions: { type: [String], default: [] },
   },
   { timestamps: true }
 );

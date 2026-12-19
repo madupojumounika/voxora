@@ -53,19 +53,30 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         retryable: true,
       });
     }
+    if (!data?.error?.message && res.status === 404) {
+      throw new ApiClientError(res.status, {
+        code: 'NOT_FOUND',
+        message: `Endpoint not found (${path}). Ensure your local backend on port 5000 is running and NEXT_PUBLIC_API_ORIGIN in frontend/.env.local points to http://localhost:5000.`,
+        retryable: false,
+      });
+    }
     throw new ApiClientError(res.status, data.error);
   }
   return data;
 }
 
-export async function apiDownloadCsv(path: string, filename: string): Promise<void> {
+export async function apiDownloadFile(
+  path: string,
+  filename: string,
+  errorMessage = 'Failed to download file.'
+): Promise<void> {
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('k12_token') : null;
   const headers = new Headers();
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(path, { headers, credentials: 'include' });
   if (!res.ok) {
-    throw new Error('Failed to export audit logs.');
+    throw new Error(errorMessage);
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
@@ -76,6 +87,10 @@ export async function apiDownloadCsv(path: string, filename: string): Promise<vo
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function apiDownloadCsv(path: string, filename: string): Promise<void> {
+  return apiDownloadFile(path, filename, 'Failed to export audit logs.');
 }
 
 export async function apiFetchBlobUrl(path: string): Promise<string | null> {
