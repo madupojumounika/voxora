@@ -9,7 +9,6 @@ export interface ISiteSettings extends Document {
   vision: string;
   mission: string;
   contactEmail: string;
-  supportPhone: string;
   businessAddress: string;
   businessHours: string;
   socialLinks: {
@@ -19,6 +18,7 @@ export interface ISiteSettings extends Document {
   };
   defaultSeoTitle: string;
   defaultSeoDescription: string;
+  demoSeedVersion?: number;
   updatedBy?: Types.ObjectId | null;
 }
 
@@ -29,10 +29,9 @@ const SiteSettingsSchema = new Schema<ISiteSettings>(
     tagline: { type: String, required: true, default: '[Placeholder: Tavlori Corporate Tagline]' },
     vision: { type: String, default: '[Placeholder: Tavlori Vision Statement]' },
     mission: { type: String, default: '[Placeholder: Tavlori Mission Statement]' },
-    contactEmail: { type: String, default: '[Placeholder: contact@tavlori.example]' },
-    supportPhone: { type: String, default: '[Placeholder: Support Phone Number]' },
-    businessAddress: { type: String, default: '[Placeholder: Verified Business Street Address]' },
-    businessHours: { type: String, default: '[Placeholder: Business Support Hours]' },
+    contactEmail: { type: String, default: 'care@tavlori.cv' },
+    businessAddress: { type: String, default: 'Hyderabad, Telangana, India' },
+    businessHours: { type: String, default: 'Monday–Friday, 9:00 AM–6:00 PM IST' },
     socialLinks: {
       linkedin: { type: String, default: '' },
       twitter: { type: String, default: '' },
@@ -43,6 +42,7 @@ const SiteSettingsSchema = new Schema<ISiteSettings>(
       type: String,
       default: '[Placeholder: Approved Tavlori corporate overview and K-12 EdTech platform description.]',
     },
+    demoSeedVersion: { type: Number, default: 0 },
     updatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true }

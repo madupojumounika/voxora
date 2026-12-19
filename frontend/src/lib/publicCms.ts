@@ -30,11 +30,26 @@ export function cleanTextOrFallback(value: string | undefined | null, fallback: 
   return trimmed;
 }
 
+export function formatPlaceholderText(value: string | undefined | null, fallback: string): {
+  text: string;
+  isPlaceholder: boolean;
+} {
+  if (!value || !value.trim()) {
+    return { text: fallback, isPlaceholder: true };
+  }
+  const trimmed = value.trim();
+  const match = trimmed.match(/^\[Placeholder:\s*(.*?)\]$/i);
+  if (match) {
+    return { text: match[1] || fallback, isPlaceholder: true };
+  }
+  return { text: trimmed, isPlaceholder: false };
+}
+
 export async function fetchPublicServerJson<T>(path: string): Promise<T | null> {
   const origin = getBackendApiOrigin();
   const url = `${origin}${path.startsWith('/') ? path : `/${path}`}`;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(url, {
       cache: 'no-store',

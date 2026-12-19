@@ -25,3 +25,4 @@ backend/uploads/
 # Internal handover docs (keep local, do not push)
 docs/
 frontend/tsconfig.tsbuildinfo
+frontend/tsconfig.tsbuildinfo

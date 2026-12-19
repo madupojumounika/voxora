@@ -243,20 +243,41 @@ test('SEC-03: Content Admin has no default seeded account, is provisioned only b
   assert.equal(platformConsoleCheck.status, 403);
 });
 
-test('CMS-01: CMS seed populates placeholder pages/settings cleanly, leaves legal docs as drafts, and fabricates zero clients/testimonials/jobs', async () => {
+test('CMS-01: CMS seed populates clean content across pages, keeps legal docs unpublished, and stays idempotent', async () => {
   const settings = await SiteSettings.findOne({ singletonKey: 'tavlori-site' });
   assert.ok(settings);
   assert.equal(settings.brandName, 'Tavlori');
-  assert.ok(settings.tagline.includes('[Placeholder:'));
+  assert.equal(settings.tagline, 'Empowering Every Voice. Building Confident Communicators.');
+  assert.equal(settings.contactEmail, 'care@tavlori.cv');
+  assert.equal((settings as unknown as { supportPhone?: unknown }).supportPhone, undefined);
+  assert.ok(settings.businessAddress.length > 0);
+  assert.ok(settings.businessHours.length > 0);
 
   const pageCount = await CmsPage.countDocuments();
   assert.equal(pageCount, 10);
 
+  const aboutPage = await CmsPage.findOne({ slug: 'about' });
+  assert.ok((aboutPage?.sections?.length ?? 0) >= 4);
+
   const serviceCount = await ServiceItem.countDocuments();
-  assert.ok(serviceCount >= 1);
+  assert.ok(serviceCount >= 6);
+
+  const blogCount = await BlogPost.countDocuments();
+  assert.ok(blogCount >= 4);
+
+  const careerCount = await CareerOpening.countDocuments();
+  assert.ok(careerCount >= 2);
+  const openCareer = await CareerOpening.findOne({ status: 'open' });
+  assert.ok(openCareer);
+
+  const clientCount = await ClientPartner.countDocuments();
+  assert.ok(clientCount >= 2);
+
+  const testimonialCount = await Testimonial.countDocuments();
+  assert.ok(testimonialCount >= 3);
 
   const faqCount = await FaqItem.countDocuments();
-  assert.ok(faqCount >= 1);
+  assert.ok(faqCount >= 6);
 
   const legalPage = await CmsPage.findOne({ slug: 'legal' });
   assert.equal(legalPage?.status, 'draft');
@@ -272,13 +293,9 @@ test('CMS-01: CMS seed populates placeholder pages/settings cleanly, leaves lega
   assert.equal(secondCmsSeed, false);
   assert.equal(secondFullSeed, false);
   assert.equal(await CmsPage.countDocuments(), 10);
+  assert.equal(await ServiceItem.countDocuments(), serviceCount);
+  assert.equal(await BlogPost.countDocuments(), blogCount);
   assert.equal(await FaqItem.countDocuments(), faqCount);
-
-  // Zero fabricated corporate content
-  assert.equal(await ClientPartner.countDocuments(), 0);
-  assert.equal(await Testimonial.countDocuments(), 0);
-  assert.equal(await CareerOpening.countDocuments(), 0);
-  assert.equal(await BlogPost.countDocuments(), 0);
 });
 
 test('SEC-04: Public media and resume storage paths remain strictly isolated and reject traversal', () => {

@@ -10,7 +10,6 @@ export interface SiteSettingsDoc {
   vision: string;
   mission: string;
   contactEmail: string;
-  supportPhone: string;
   businessAddress: string;
   businessHours: string;
   socialLinks: {

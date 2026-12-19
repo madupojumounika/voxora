@@ -225,7 +225,9 @@ export function CareersClient({
                   )}
                   {job.requirements?.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="font-bold text-navy-900 uppercase tracking-wider">Requirements</p>
+                      <p className="font-bold text-navy-900 uppercase tracking-wider">
+                        Required Skills, Eligibility &amp; Application
+                      </p>
                       <ul className="list-disc pl-4 space-y-1">
                         {job.requirements.map((r, i) => <li key={i}>{r}</li>)}
                       </ul>

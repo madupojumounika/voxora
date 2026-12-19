@@ -161,7 +161,6 @@ const SiteSettingsPatchSchema = z.object({
   vision: z.string().max(1000).optional(),
   mission: z.string().max(1000).optional(),
   contactEmail: z.string().max(120).optional(),
-  supportPhone: z.string().max(60).optional(),
   businessAddress: z.string().max(300).optional(),
   businessHours: z.string().max(120).optional(),
   socialLinks: z
@@ -189,7 +188,6 @@ adminCmsRouter.patch(
       if (body.vision !== undefined) update.vision = sanitizePlainText(body.vision);
       if (body.mission !== undefined) update.mission = sanitizePlainText(body.mission);
       if (body.contactEmail !== undefined) update.contactEmail = sanitizePlainText(body.contactEmail);
-      if (body.supportPhone !== undefined) update.supportPhone = sanitizePlainText(body.supportPhone);
       if (body.businessAddress !== undefined) update.businessAddress = sanitizePlainText(body.businessAddress);
       if (body.businessHours !== undefined) update.businessHours = sanitizePlainText(body.businessHours);
       if (body.defaultSeoTitle !== undefined) update.defaultSeoTitle = sanitizePlainText(body.defaultSeoTitle);

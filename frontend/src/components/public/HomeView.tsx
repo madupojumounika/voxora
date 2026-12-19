@@ -56,7 +56,7 @@ const LEARNING_HIGHLIGHTS = [
       'Continuous auto-save prevents lost student work',
       'Carry structured notes directly into the AI Debate Room',
     ],
-    image: '/images/hero-studio.jpg',
+    image: '/images/argument-tab.jpg',
     fallbackImage: '/images/hero-studio.svg',
   },
   {
@@ -298,7 +298,7 @@ export function HomeView({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {services.slice(0, 3).map((svc) => (
+              {services.slice(0, 6).map((svc) => (
                 <article
                   key={svc._id}
                   className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs flex flex-col justify-between"
@@ -307,7 +307,7 @@ export function HomeView({
                     <div className="aspect-[16/9] bg-slate-100 overflow-hidden">
                       <SafeCmsImage
                         src={svc.mediaUrl}
-                        fallbackSrc="/images/speaking-arena.jpg"
+                        fallbackSrc="/images/service-voxora-studio.jpg"
                         alt={svc.title}
                       />
                     </div>
@@ -339,13 +339,16 @@ export function HomeView({
         {/* 4. Learning Platform Highlights */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
+            <div className="space-y-1.5">
               <p className="text-xs font-bold uppercase tracking-wider text-indigoStudio-700">
-                Inside Voxora Studio
+                Flagship Product · Voxora Studio
               </p>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900 mt-1">
-                Core K-12 Learning &amp; Governance Modules
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900">
+                Voxora Studio: K-12 Speaking, Argumentation &amp; Debate
               </h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+                Built by Tavlori for Grades 5–12 classrooms—combining low-pressure rehearsal, five-part argument mapping, bounded AI debate sparring, and school-level governance.
+              </p>
             </div>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Platform capabilities">
               {LEARNING_HIGHLIGHTS.map((item) => (
@@ -405,7 +408,7 @@ export function HomeView({
                 All insights <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {posts.map((post) => (
                 <Link
                   key={post._id}
@@ -415,7 +418,7 @@ export function HomeView({
                   <div>
                     {post.coverMediaUrl && (
                       <div className="aspect-[16/9] bg-slate-100 overflow-hidden">
-                        <SafeCmsImage src={post.coverMediaUrl} fallbackSrc="/images/ai-debate.jpg" alt={post.title} />
+                        <SafeCmsImage src={post.coverMediaUrl} fallbackSrc="/images/blog-ai-k12-education.jpg" alt={post.title} />
                       </div>
                     )}
                     <div className="p-6 space-y-2">
@@ -451,7 +454,7 @@ export function HomeView({
                     View directory &rarr;
                   </Link>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {clients.slice(0, 4).map((c) => (
                     <div key={c._id} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-2">
                       {c.logoUrl && (
@@ -463,6 +466,7 @@ export function HomeView({
                       <p className="text-xs text-slate-500 capitalize">
                         {c.relationshipType}{c.industry ? ` • ${c.industry}` : ''}
                       </p>
+                      <p className="text-xs text-slate-600 leading-relaxed">{c.summary}</p>
                     </div>
                   ))}
                 </div>

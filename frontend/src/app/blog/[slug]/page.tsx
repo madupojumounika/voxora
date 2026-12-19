@@ -112,7 +112,7 @@ export default async function BlogDetailPage({
 
         {post.coverMediaUrl && (
           <div className="overflow-hidden rounded-3xl border border-slate-200 aspect-[16/9] bg-slate-100">
-            <SafeCmsImage src={post.coverMediaUrl} fallbackSrc="/images/ai-debate.jpg" alt={post.title} />
+            <SafeCmsImage src={post.coverMediaUrl} fallbackSrc="/images/blog-ai-k12-education.jpg" alt={post.title} />
           </div>
         )}
 

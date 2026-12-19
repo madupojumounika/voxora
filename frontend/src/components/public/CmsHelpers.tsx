@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { CmsPageSection } from '@/components/admin/cms/cmsTypes';
 import { isPlaceholderValue } from '@/lib/publicCms';
@@ -18,6 +18,10 @@ export function SafeCmsImage({
 }) {
   const initial = src && src.trim() ? src.trim() : fallbackSrc;
   const [currentSrc, setCurrentSrc] = useState(initial);
+
+  useEffect(() => {
+    setCurrentSrc(src && src.trim() ? src.trim() : fallbackSrc);
+  }, [src, fallbackSrc]);
 
   return (
     <img

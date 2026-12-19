@@ -140,7 +140,7 @@ export function ServicesCatalogClient({
               <div className="lg:col-span-5 aspect-[16/10] lg:aspect-auto bg-slate-100">
                 <SafeCmsImage
                   src={svc.mediaUrl}
-                  fallbackSrc="/images/speaking-arena.jpg"
+                  fallbackSrc="/images/service-voxora-studio.jpg"
                   alt={svc.title}
                 />
               </div>

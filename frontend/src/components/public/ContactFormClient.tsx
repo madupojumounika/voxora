@@ -1,12 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
-import { CheckCircle2, Clock, Mail, MapPin, Phone, Send, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Clock, Mail, MapPin, Send, ShieldAlert } from 'lucide-react';
 import type { SiteSettingsDoc } from '@/components/admin/cms/cmsTypes';
 import { apiFetch, ApiClientError } from '@/lib/api';
-import { isPlaceholderValue } from '@/lib/publicCms';
+import { formatPlaceholderText } from '@/lib/publicCms';
 
-export function ContactFormClient({ settings }: { settings: SiteSettingsDoc | null }) {
+export function ContactFormClient({
+  settings: initialSettings,
+  serverOffline = false,
+}: {
+  settings: SiteSettingsDoc | null;
+  serverOffline?: boolean;
+}) {
+  const [settings, setSettings] = useState<SiteSettingsDoc | null>(initialSettings);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [organization, setOrganization] = useState('');
@@ -17,11 +24,28 @@ export function ContactFormClient({ settings }: { settings: SiteSettingsDoc | nu
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const hasContactEmail = !isPlaceholderValue(settings?.contactEmail);
-  const hasPhone = !isPlaceholderValue(settings?.supportPhone);
-  const hasAddress = !isPlaceholderValue(settings?.businessAddress);
-  const hasHours = !isPlaceholderValue(settings?.businessHours);
-  const hasAnyDirectChannel = hasContactEmail || hasPhone || hasAddress || hasHours;
+  useEffect(() => {
+    if (!serverOffline) return;
+    apiFetch<{ settings: SiteSettingsDoc | null }>('/api/v1/public/site')
+      .then((res) => {
+        if (res.settings) setSettings(res.settings);
+      })
+      .catch(() => {});
+  }, [serverOffline]);
+
+  const emailInfo = formatPlaceholderText(settings?.contactEmail, 'care@tavlori.cv');
+  const addressInfo = formatPlaceholderText(settings?.businessAddress, 'Hyderabad, Telangana, India');
+  const hoursInfo = formatPlaceholderText(settings?.businessHours, 'Monday–Friday, 9:00 AM–6:00 PM IST');
+
+  const emailHref = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInfo.text)
+    ? `mailto:${emailInfo.text}`
+    : undefined;
+
+  const channels = [
+    { label: 'Contact Email', icon: Mail, text: emailInfo.text, href: emailHref },
+    { label: 'Business Address', icon: MapPin, text: addressInfo.text },
+    { label: 'Business Hours', icon: Clock, text: hoursInfo.text },
+  ];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -59,54 +83,33 @@ export function ContactFormClient({ settings }: { settings: SiteSettingsDoc | nu
         <div>
           <h2 className="text-xl font-bold text-navy-900">Contact Channels</h2>
           <p className="text-xs text-slate-500 mt-1">
-            Official business details are published from Tavlori CMS Site Settings.
+            Official business contact details managed through Tavlori CMS Site Settings.
           </p>
         </div>
 
-        {hasAnyDirectChannel ? (
-          <div className="space-y-4 text-sm text-slate-700">
-            {hasContactEmail && (
-              <div className="flex items-start gap-3">
-                <Mail className="h-4 w-4 text-indigoStudio-600 shrink-0 mt-1" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-bold text-navy-900">Email</p>
-                  <p>{settings!.contactEmail}</p>
+        <div className="space-y-3 text-sm text-slate-700">
+          {channels.map((ch) => {
+            const Icon = ch.icon;
+            return (
+              <div key={ch.label} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 flex items-start gap-3">
+                <Icon className="h-4 w-4 text-indigoStudio-600 shrink-0 mt-1" aria-hidden="true" />
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs font-bold text-navy-900">{ch.label}</p>
+                  {ch.href ? (
+                    <a
+                      href={ch.href}
+                      className="inline-block text-xs sm:text-sm font-medium text-indigoStudio-700 hover:text-indigoStudio-800 hover:underline break-all"
+                    >
+                      {ch.text}
+                    </a>
+                  ) : (
+                    <p className="text-xs sm:text-sm text-slate-600 break-words">{ch.text}</p>
+                  )}
                 </div>
               </div>
-            )}
-            {hasPhone && (
-              <div className="flex items-start gap-3">
-                <Phone className="h-4 w-4 text-indigoStudio-600 shrink-0 mt-1" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-bold text-navy-900">Support Phone</p>
-                  <p>{settings!.supportPhone}</p>
-                </div>
-              </div>
-            )}
-            {hasAddress && (
-              <div className="flex items-start gap-3">
-                <MapPin className="h-4 w-4 text-indigoStudio-600 shrink-0 mt-1" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-bold text-navy-900">Office Address</p>
-                  <p>{settings!.businessAddress}</p>
-                </div>
-              </div>
-            )}
-            {hasHours && (
-              <div className="flex items-start gap-3">
-                <Clock className="h-4 w-4 text-indigoStudio-600 shrink-0 mt-1" aria-hidden="true" />
-                <div>
-                  <p className="text-xs font-bold text-navy-900">Business Hours</p>
-                  <p>{settings!.businessHours}</p>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600 leading-relaxed">
-            Direct office contact details are managed in Tavlori CMS Site Settings and will appear here once finalized. Please use the enquiry form to reach our team directly.
-          </div>
-        )}
+            );
+          })}
+        </div>
       </section>
 
       <section className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-5">

@@ -35,7 +35,7 @@ export default async function HomePage() {
       fetchSiteSettingsServer(),
       fetchPublicPageServer('home'),
       fetchPublicServicesServer(),
-      fetchPublicBlogListServer({ limit: 3 }),
+      fetchPublicBlogListServer({ limit: 4 }),
       fetchPublicClientsServer(),
       fetchPublicTestimonialsServer(),
       fetchPublicFaqsServer(),

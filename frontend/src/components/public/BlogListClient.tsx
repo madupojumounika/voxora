@@ -153,7 +153,7 @@ export function BlogListClient({
                 <div>
                   {post.coverMediaUrl && (
                     <div className="aspect-[16/9] bg-slate-100 overflow-hidden">
-                      <SafeCmsImage src={post.coverMediaUrl} fallbackSrc="/images/ai-debate.jpg" alt={post.title} />
+                      <SafeCmsImage src={post.coverMediaUrl} fallbackSrc="/images/blog-ai-k12-education.jpg" alt={post.title} />
                     </div>
                   )}
                   <div className="p-6 space-y-2.5">

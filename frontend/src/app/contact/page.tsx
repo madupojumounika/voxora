@@ -44,7 +44,7 @@ export default async function ContactPage() {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-        <ContactFormClient settings={settings} />
+        <ContactFormClient settings={settings} serverOffline={!settings} />
       </div>
     </PublicSiteShell>
   );

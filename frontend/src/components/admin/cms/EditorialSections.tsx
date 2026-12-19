@@ -168,7 +168,6 @@ export function SiteSettingsSection({
   const [vision, setVision] = useState(settings?.vision || '');
   const [mission, setMission] = useState(settings?.mission || '');
   const [contactEmail, setContactEmail] = useState(settings?.contactEmail || '');
-  const [supportPhone, setSupportPhone] = useState(settings?.supportPhone || '');
   const [businessAddress, setBusinessAddress] = useState(settings?.businessAddress || '');
   const [businessHours, setBusinessHours] = useState(settings?.businessHours || '');
   const [linkedin, setLinkedin] = useState(settings?.socialLinks?.linkedin || '');
@@ -184,7 +183,6 @@ export function SiteSettingsSection({
     setVision(settings.vision || '');
     setMission(settings.mission || '');
     setContactEmail(settings.contactEmail || '');
-    setSupportPhone(settings.supportPhone || '');
     setBusinessAddress(settings.businessAddress || '');
     setBusinessHours(settings.businessHours || '');
     setLinkedin(settings.socialLinks?.linkedin || '');
@@ -206,7 +204,6 @@ export function SiteSettingsSection({
           vision,
           mission,
           contactEmail,
-          supportPhone,
           businessAddress,
           businessHours,
           socialLinks: { linkedin, twitter, youtube },
@@ -276,22 +273,13 @@ export function SiteSettingsSection({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className="block font-semibold text-slate-700 mb-1">Contact Email</label>
             <input
-              type="text"
+              type="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2"
-            />
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Support Phone</label>
-            <input
-              type="text"
-              value={supportPhone}
-              onChange={(e) => setSupportPhone(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3 py-2"
             />
           </div>
